@@ -1,0 +1,83 @@
+import { trip, onChange, readShareHash, replace, tripDates, isEmpty } from './store.js';
+import { esc, fmtRange, todayISO, daysBetween } from './util.js';
+import * as today from './views/today.js';
+import * as itinerary from './views/itinerary.js';
+import * as mapview from './views/mapview.js';
+import { food, spots } from './views/places.js';
+import * as tickets from './views/tickets.js';
+import * as mood from './views/mood.js';
+import * as importview from './views/importview.js';
+import * as tripview from './views/tripview.js';
+
+const routes = { today, itinerary, map: mapview, food, spots, tickets, mood, import: importview, trip: tripview };
+const NAV = [['today', 'Today'], ['itinerary', 'Itinerary'], ['map', 'Map'], ['food', 'Food'], ['spots', 'Spots'], ['tickets', 'Tickets'], ['mood', 'Moodboard'], ['import', 'Import'], ['trip', 'Trip']];
+
+const nav = document.getElementById('nav');
+const view = document.getElementById('view');
+const foot = document.getElementById('foot');
+const title = document.getElementById('trip-title');
+const dates = document.getElementById('trip-dates');
+
+function current() {
+  const name = location.hash.replace(/^#/, '').split(/[?/]/)[0];
+  return routes[name] ? name : 'today';
+}
+function renderNav() {
+  const c = current();
+  nav.innerHTML = NAV.map(([k, l]) => `<a href="#${k}" class="${k === c ? 'current' : ''}">${l}</a>`).join('');
+  const cur = nav.querySelector('.current');
+  if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function renderHead() {
+  title.textContent = trip.name || (isEmpty() ? 'A new trip' : 'Untitled trip');
+  const r = tripDates();
+  dates.textContent = r ? fmtRange(r.start, r.end) : '';
+}
+function renderFoot() {
+  const r = tripDates();
+  let s = '';
+  if (r) {
+    const t = todayISO();
+    const total = daysBetween(r.start, r.end) + 1;
+    if (t < r.start) s = `${daysBetween(t, r.start)} days until departure · ${total} days away`;
+    else if (t > r.end) { const done = trip.days.reduce((n, d) => n + d.items.filter((i) => i.done).length, 0); s = `Home again. ${total} days, ${done} thing${done === 1 ? '' : 's'} done.`; }
+    else s = `Day ${daysBetween(r.start, t) + 1} of ${total}`;
+  }
+  foot.innerHTML = `<span>${esc(s)}</span><span>Saved on this device${navigator.onLine ? '' : ' · offline'}</span>`;
+}
+function render() {
+  renderNav();
+  renderHead();
+  view.innerHTML = '';
+  routes[current()].render(view);
+  renderFoot();
+  window.scrollTo(0, 0);
+}
+let lastRoute = null;
+window.addEventListener('hashchange', () => {
+  if (/^#share=/.test(location.hash)) return handleShare();
+  render();
+  lastRoute = current();
+});
+onChange(() => {
+  renderHead();
+  renderFoot();
+  if (current() !== 'map') { const y = window.scrollY; view.innerHTML = ''; routes[current()].render(view); window.scrollTo(0, y); }
+});
+window.addEventListener('online', renderFoot);
+window.addEventListener('offline', renderFoot);
+
+function handleShare() {
+  const shared = readShareHash();
+  if (shared) {
+    if (isEmpty() || confirm(`Replace the trip on this device with “${shared.name || 'the shared trip'}”?`)) replace(shared);
+  } else alert('That share link could not be read.');
+  history.replaceState(null, '', location.pathname + '#today');
+  render();
+}
+
+if (/^#share=/.test(location.hash)) handleShare(); else render();
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}

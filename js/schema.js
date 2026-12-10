@@ -1,0 +1,73 @@
+export const KINDS = ['sight', 'food', 'transit', 'hotel', 'other'];
+export const MODES = ['train', 'flight', 'bus', 'ferry', 'car', 'other'];
+
+export const FIELDS = {
+  hotel: [
+    { key: 'name', label: 'Name', req: true },
+    { key: 'city', label: 'City', half: true },
+    { key: 'price', label: 'Price', half: true },
+    { key: 'address', label: 'Address' },
+    { key: 'checkIn', label: 'Check-in', type: 'date', half: true },
+    { key: 'checkOut', label: 'Check-out', type: 'date', half: true },
+    { key: 'confirmation', label: 'Confirmation', half: true },
+    { key: 'link', label: 'Link', type: 'url', half: true },
+    { key: 'notes', label: 'Notes', type: 'textarea' },
+  ],
+  item: [
+    { key: 'time', label: 'Time', type: 'time', half: true },
+    { key: 'kind', label: 'Type', type: 'select', options: KINDS, half: true },
+    { key: 'title', label: 'What', req: true },
+    { key: 'address', label: 'Address' },
+    { key: 'link', label: 'Link', type: 'url' },
+    { key: 'notes', label: 'Notes', type: 'textarea' },
+  ],
+  day: [
+    { key: 'date', label: 'Date', type: 'date', half: true },
+    { key: 'city', label: 'City', half: true },
+    { key: 'title', label: 'Title', placeholder: 'e.g. Temples and the river' },
+  ],
+  food: [
+    { key: 'name', label: 'Name', req: true },
+    { key: 'city', label: 'City', half: true },
+    { key: 'cuisine', label: 'Cuisine, what to order', half: true },
+    { key: 'address', label: 'Address' },
+    { key: 'link', label: 'Link (Maps, Instagram, TikTok…)', type: 'url' },
+    { key: 'must', label: 'Must try', type: 'checkbox', half: true },
+    { key: 'tried', label: 'Tried', type: 'checkbox', half: true },
+    { key: 'notes', label: 'Notes', type: 'textarea' },
+  ],
+  spot: [
+    { key: 'name', label: 'Name', req: true },
+    { key: 'city', label: 'City', half: true },
+    { key: 'tags', label: 'Tags', half: true, placeholder: 'temple, viewpoint, tiktok' },
+    { key: 'address', label: 'Address' },
+    { key: 'maps', label: 'Google Maps link', type: 'url' },
+    { key: 'insta', label: 'Instagram link', type: 'url', half: true },
+    { key: 'tiktok', label: 'TikTok link', type: 'url', half: true },
+    { key: 'rating', label: 'Rating', type: 'number', half: true, step: '0.1' },
+    { key: 'visited', label: 'Visited', type: 'checkbox', half: true },
+    { key: 'notes', label: 'Notes', type: 'textarea' },
+  ],
+  ticket: [
+    { key: 'mode', label: 'Mode', type: 'select', options: MODES, half: true },
+    { key: 'date', label: 'Date', type: 'date', half: true },
+    { key: 'from', label: 'From', half: true, req: true },
+    { key: 'to', label: 'To', half: true, req: true },
+    { key: 'depart', label: 'Departs', type: 'time', half: true },
+    { key: 'arrive', label: 'Arrives', type: 'time', half: true },
+    { key: 'carrier', label: 'Carrier', half: true },
+    { key: 'number', label: 'Train / flight no.', half: true },
+    { key: 'seat', label: 'Seat', half: true },
+    { key: 'confirmation', label: 'Confirmation', half: true },
+    { key: 'price', label: 'Price', half: true },
+    { key: 'link', label: 'Link', type: 'url', half: true },
+    { key: 'notes', label: 'Notes', type: 'textarea' },
+  ],
+  mood: [
+    { key: 'src', label: 'Image URL', type: 'url' },
+    { key: 'caption', label: 'Caption' },
+  ],
+  note: [
+    { key: 'text', label: 'Text', type: 'textarea', req: true },
+  ],
+};

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pockets of Somewhere</title>
+<meta name="description" content="A travel planner: itinerary, map, food, spots, tickets and a moodboard in one place.">
+<meta name="theme-color" content="#fbfaf7">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Pockets">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="brand"><a class="brand-name" href="#today">Pockets of Somewhere</a><a id="trip-title" class="trip-title" href="#trip"></a></div>
+  <span id="trip-dates" class="trip-dates"></span>
+</header>
+<div class="navbar"><nav id="nav" aria-label="sections"></nav></div>
+<main id="view"></main>
+<footer id="foot"></footer>
+<dialog id="editor"></dialog>
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/lz-string.min.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
