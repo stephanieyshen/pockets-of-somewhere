@@ -2,18 +2,8 @@ import { trip, save, add, update, remove, cities, exportJSON, replace, shareURL,
 import { esc, fmtShort, hasCoords, download, todayISO } from '../util.js';
 import { openEditor } from '../editor.js';
 import { FIELDS } from '../schema.js';
-import { geocode, queryFor } from '../geo.js';
+import { locateAll, targets } from '../locate.js';
 import { placeLinks, notesHTML, empty } from '../ui.js';
-
-function targets() {
-  const out = [];
-  for (const h of trip.hotels) if (!hasCoords(h)) out.push({ o: h, q: queryFor(h) });
-  for (const f of trip.food) if (!hasCoords(f)) out.push({ o: f, q: queryFor(f) });
-  for (const s of trip.spots) if (!hasCoords(s)) out.push({ o: s, q: queryFor(s) });
-  for (const d of trip.days) for (const it of d.items) if (!hasCoords(it) && it.kind !== 'transit') out.push({ o: it, q: queryFor({ ...it, city: d.city }) });
-  for (const c of cities()) if (!trip.cityCoords[c]) out.push({ o: null, city: c, q: c });
-  return out.filter((t) => t.q);
-}
 
 export function render(root) {
   const hotels = [...trip.hotels].sort((a, b) => (a.checkIn || '').localeCompare(b.checkIn || ''));
@@ -72,7 +62,7 @@ export function render(root) {
     }
     if (act === 'export') download(`${(trip.name || 'trip').replace(/[^\w-]+/g, '-')}-${todayISO()}.json`, exportJSON());
     if (act === 'clear') { if (confirm('Erase this trip from this device? Download a backup first if you want to keep it.')) replace(blankTrip()); }
-    if (act === 'locate-all') locateAll(root, btn);
+    if (act === 'locate-all') locateAll(root.querySelector('[data-progress]'), btn);
   });
   root.querySelector('[data-act=restore]').onchange = async (e) => {
     const f = e.target.files[0];
@@ -80,24 +70,4 @@ export function render(root) {
     try { const t = JSON.parse(await f.text()); if (confirm('Replace the current trip with this backup?')) replace(t); }
     catch { alert('That file is not a trip backup.'); }
   };
-}
-
-async function locateAll(root, btn) {
-  const list = targets();
-  const prog = root.querySelector('[data-progress]');
-  btn.disabled = true;
-  let found = 0, missed = [];
-  for (let i = 0; i < list.length; i++) {
-    const t = list[i];
-    prog.textContent = `${i + 1} of ${list.length}: ${t.q}`;
-    try {
-      const r = await geocode(t.q);
-      if (r) { found++; if (t.o) { t.o.lat = r.lat; t.o.lng = r.lng; } else trip.cityCoords[t.city] = { lat: r.lat, lng: r.lng }; }
-      else missed.push(t.q);
-    } catch (err) { prog.textContent = `Stopped: ${err.message}`; save(); return; }
-    if (i % 5 === 4) save(true);
-  }
-  save(true);
-  prog.textContent = `Located ${found}. ${missed.length ? `Not found: ${missed.slice(0, 6).join('; ')}${missed.length > 6 ? '…' : ''}` : ''}`;
-  btn.textContent = 'Done';
 }

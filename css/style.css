@@ -79,6 +79,7 @@ p { margin: .6rem 0; }
 .day-date { font-size: 1.25rem; }
 .day-city { font-style: italic; color: var(--muted); margin-left: .4rem; }
 .day-meta { display: flex; flex-wrap: wrap; gap: .2rem 1.5rem; margin: .5rem 0 .2rem 5rem; font-size: .9rem; color: var(--muted); }
+.day-notes { margin: .4rem 0 .2rem 5rem; font-style: italic; }
 .items { list-style: none; margin: 0; padding: 0; }
 .item { display: grid; grid-template-columns: 4rem 1fr auto; gap: 0 1rem; padding: .55rem 0 .55rem 0; border-bottom: 1px solid var(--rule-soft); align-items: baseline; }
 .item .time { font-variant-numeric: tabular-nums; color: var(--muted); }
@@ -88,7 +89,10 @@ p { margin: .6rem 0; }
 .item.now .time::before { content: "▸ "; font-style: normal; }
 .item .sub { grid-column: 2; font-size: .88rem; color: var(--muted); margin-top: .15rem; }
 .item .sub a { margin-right: .6rem; }
-.item .actions { font-size: .85rem; }
+.item .actions { font-size: .85rem; display: flex; gap: .6rem; }
+.item .actions button:disabled { color: var(--rule); }
+.item .hours { margin-left: .5rem; font-style: italic; }
+.item .title > span { min-width: 0; }
 .item .actions button { color: var(--muted); }
 .item .actions button:hover { color: var(--ink); }
 .walk { list-style: none; grid-column: 2; font-size: .8rem; color: var(--muted); font-style: italic; padding: .15rem 0 .15rem 5rem; }
@@ -133,6 +137,9 @@ p { margin: .6rem 0; }
 .weather .big { font-size: 2.6rem; line-height: 1.1; }
 
 /* map */
+.map-popup .btn { margin: .3rem .4rem 0 0; }
+.map-popup .label { display: block; margin-bottom: .2rem; }
+.map-hint { font-size: .85rem; color: var(--muted); margin: .4rem 0 0; }
 .map-wrap { height: calc(100vh - 12rem); min-height: 380px; border: 1px solid var(--ink); margin-top: .8rem; }
 #map { height: 100%; width: 100%; }
 .leaflet-container { font-family: inherit; font-size: .88rem; background: #efede7; }
@@ -201,7 +208,7 @@ footer { max-width: var(--max); margin: 0 auto; padding: 1rem 1.25rem 2.5rem; bo
   nav, main, footer { padding-left: 1rem; padding-right: 1rem; }
   .day-head { grid-template-columns: 3rem 1fr; }
   .day-head .right { grid-column: 1 / -1; padding-top: .2rem; }
-  .day-meta { margin-left: 0; }
+  .day-meta, .day-notes { margin-left: 0; }
   .item { grid-template-columns: 3.2rem 1fr; }
   .item .actions { grid-column: 2; justify-self: start; }
   .walk { padding-left: 3.2rem; }

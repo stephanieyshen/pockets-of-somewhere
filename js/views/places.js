@@ -1,4 +1,4 @@
-import { trip, save, add, update, remove, cities, sortedDays } from '../store.js';
+import { trip, save, add, update, remove, cities, sortedDays, nextSeq } from '../store.js';
 import { esc, groupBy, hasCoords, fmtShort, uid, roman } from '../util.js';
 import { openEditor } from '../editor.js';
 import { FIELDS } from '../schema.js';
@@ -93,7 +93,7 @@ export function planPlace(coll, o) {
     values: { day: (days.find((d) => (d.city || '').trim() === (o.city || '').trim()) || days[0]).id },
     onSave: (v) => {
       const day = days.find((d) => d.id === v.day);
-      day.items.push({ id: uid(), time: v.time, title: o.name, kind: coll === 'food' ? 'food' : 'sight', address: o.address || '', lat: o.lat ?? null, lng: o.lng ?? null, link: o.link || o.maps || '', notes: o.cuisine || o.tags || '', done: false });
+      day.items.push({ id: uid(), seq: nextSeq(day), time: v.time, title: o.name, kind: coll === 'food' ? 'food' : 'sight', address: o.address || '', lat: o.lat ?? null, lng: o.lng ?? null, link: o.link || o.maps || '', notes: o.cuisine || o.tags || '', done: false });
       save();
     },
   });

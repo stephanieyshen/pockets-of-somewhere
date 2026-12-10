@@ -1,5 +1,5 @@
 import { esc, hasCoords } from './util.js';
-import { geocode, queryFor } from './geo.js';
+import { locate, queryFor } from './geo.js';
 
 const dlg = document.getElementById('editor');
 
@@ -72,7 +72,7 @@ export function openEditor({ title, fields, values = {}, onSave, onDelete, locat
     if (!q) { hint.textContent = 'Give it a name or address first.'; return; }
     hint.textContent = `Looking up “${q}”…`;
     try {
-      const r = await geocode(q);
+      const r = await locate({ ...values, ...vals });
       if (r) { form.elements.coords.value = `${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`; hint.textContent = r.label; }
       else hint.textContent = 'Nothing found. Try adding a street address or the city.';
     } catch { hint.textContent = 'Lookup failed. Are you offline?'; }

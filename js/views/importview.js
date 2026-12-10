@@ -1,9 +1,15 @@
 import { trip, save } from '../store.js';
-import { esc } from '../util.js';
+import { esc, uid } from '../util.js';
 import { readWorkbook, TYPES, FIELD_LABELS, guessMapping, convert, mergeInto, toISODate, toTime } from '../importer.js';
+import { extractImages } from '../xlsximg.js';
+import { putBlob } from '../idb.js';
+import { locateAll, targets } from '../locate.js';
 
 let sheets = [];
+let images = [];
+let imagesDone = false;
 let status = '';
+let fileName = '';
 
 function cell(v) {
   if (v == null) return '';
@@ -13,58 +19,81 @@ function cell(v) {
 
 function sheetHTML(s, idx) {
   const fields = TYPES[s.type].fields;
+  const noFields = !fields.length;
+  const unmappedLabel = s.type === 'wide' ? 'activities' : 'skip';
   return `<section class="sheet" data-sheet="${idx}">
     <div class="section-head"><h3>“${esc(s.name)}” <span class="muted small">${s.rows.length} rows</span></h3>
       <div class="toolbar small">
-        <label>Import as <select data-act="type">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${k === s.type ? 'selected' : ''}>${t.label}</option>`).join('')}</select></label>
-        <button class="btn" data-act="import" ${s.done ? 'disabled' : ''}>${s.done ? 'Imported' : 'Import this sheet'}</button>
+        <label>Read as <select data-act="type">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${k === s.type ? 'selected' : ''}>${t.label}</option>`).join('')}</select></label>
+        ${s.type === 'skip' ? '' : `<button class="btn" data-act="import" ${s.done ? 'disabled' : ''}>${s.done ? 'Imported' : 'Import this sheet'}</button>`}
       </div></div>
-    <div class="preview-wrap"><table class="preview"><thead><tr>${s.headers.map((h, i) => `<th><span class="orig">${esc(h)}</span><select data-col="${i}"><option value="">skip</option>${fields.map((f) => `<option value="${f}" ${s.mapping[i] === f ? 'selected' : ''}>${FIELD_LABELS[f]}</option>`).join('')}</select></th>`).join('')}</tr></thead>
+    ${s.type === 'wide' ? '<p class="small muted">Each row is a day. Columns not given a role below are read as activities, left to right; a number right after an activity is how many hours it takes. Trains and flights written inside a cell become tickets, and the address column becomes the stay for that night.</p>' : ''}
+    <div class="preview-wrap"><table class="preview"><thead><tr>${s.headers.map((h, i) => `<th><span class="orig">${esc(h)}</span>${noFields ? '' : `<select data-col="${i}"><option value="">${unmappedLabel}</option>${fields.map((f) => `<option value="${f}" ${s.mapping[i] === f ? 'selected' : ''}>${FIELD_LABELS[f]}</option>`).join('')}</select>`}</th>`).join('')}</tr></thead>
       <tbody>${s.rows.slice(0, 6).map((r) => `<tr>${s.headers.map((_, i) => `<td>${esc(cell(r[i]))}</td>`).join('')}</tr>`).join('')}${s.rows.length > 6 ? `<tr><td colspan="${s.headers.length}" class="muted ital">… ${s.rows.length - 6} more</td></tr>` : ''}</tbody></table></div>
   </section>`;
 }
 
 export function render(root) {
+  const pending = targets().length;
   root.innerHTML = `<div class="section-head"><h2>Import</h2></div>
-    <p>Drop in the spreadsheet you have been planning in. Each sheet is read separately: the kind of thing it holds and which column is which are guessed from the headers, and you can correct both before importing. Excel, Numbers exported to Excel, Google Sheets downloaded as .xlsx, and CSV all work.</p>
+    <p>Drop in the spreadsheet you have been planning in. Each sheet is read separately: what it holds and which column is which are guessed, and you can correct both before importing. Excel, Numbers exported to Excel, Google Sheets downloaded as .xlsx, and CSV all work.</p>
     <div class="import-controls">
       <label class="btn">Choose a file<input type="file" hidden data-act="file" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.ods"></label>
       <span class="muted small">or paste rows below (copied straight from a sheet)</span>
     </div>
     <textarea data-act="paste" class="paste" placeholder="Paste cells here, then press Read"></textarea>
-    <div class="toolbar"><button class="btn quiet" data-act="read-paste">Read pasted rows</button><span class="muted small" data-status>${esc(status)}</span></div>
+    <div class="toolbar"><button class="btn quiet" data-act="read-paste">Read pasted rows</button></div>
+    <p class="small" data-status>${esc(status)}</p>
+    <div class="toolbar small" data-after>
+      ${pending ? `<button class="btn" data-act="locate">Locate ${pending} place${pending === 1 ? '' : 's'} on the map</button><span class="muted" data-progress></span>` : ''}
+      ${images.length && !imagesDone ? `<button class="btn quiet" data-act="images">Add ${images.length} picture${images.length === 1 ? '' : 's'} from the workbook to the moodboard</button>` : ''}
+    </div>
     <details class="small muted"><summary>What the importer understands</summary>
       <ul>
+        <li>Itinerary, one row per day: a date in each row, activities spread across the columns (a number next to an activity is hours), the hotel name and address at the end of the row, notes and the price. Consecutive rows with the same address become one stay. Cells like “Train Barcelona to Madrid 10:36-1:53” or “Flight Seville to Lisbon 4pm” become tickets as well as stops. “Day trip to Toledo 9:15-9:49; 6:45-7:19” becomes two train tickets.</li>
+        <li>Itinerary, one row per activity: date column (blank dates carry down), optional time column, activity column. Several lines in one cell become several items. “Day 3” works as a date once the trip start is set.</li>
         <li>Hotels: name, city, address, check-in, check-out, confirmation, price, link, notes.</li>
-        <li>Trains and flights: from, to, date, departure, arrival, carrier, number, seat, confirmation, price. The mode is guessed from the words in the row if there is no column for it.</li>
-        <li>Itinerary: one row per activity with a date column (blank dates carry down from the row above), an optional time column and an activity column. Several lines in one cell become several items. “Day 3” works as a date if the trip start is set.</li>
-        <li>Food and tourist spots: name, city, address, links, cuisine or tags, a must-try or rating column, notes.</li>
+        <li>Trains and flights: from, to, date, departure, arrival, carrier, number, seat, confirmation, price.</li>
+        <li>Food and tourist spots: name, city, address, links, cuisine or tags, must-try or rating, notes.</li>
+        <li>Hyperlinks on cells are kept. Pictures embedded in the workbook can be added to the moodboard. Sheets of free text are skipped unless you choose otherwise.</li>
       </ul></details>
     <div data-sheets>${sheets.map(sheetHTML).join('')}</div>`;
 
   const setStatus = (t) => { status = t; root.querySelector('[data-status]').textContent = t; };
+  const afterRead = async (res, label) => {
+    sheets = res.sheets;
+    imagesDone = false;
+    images = [];
+    if (res.buf) {
+      try {
+        images = await extractImages(res.buf, (sheetName, row) => labelNear(res.rawGrids[sheetName], row));
+      } catch (err) { console.warn('images', err); }
+    }
+    const kinds = sheets.filter((s) => s.type !== 'skip').length;
+    setStatus(sheets.length ? `Read ${sheets.length} sheet${sheets.length === 1 ? '' : 's'} from ${label}${kinds < sheets.length ? `, ${sheets.length - kinds} of them look like free text and are set to skip` : ''}${images.length ? `, plus ${images.length} picture${images.length === 1 ? '' : 's'}` : ''}. Check the roles below, then import each sheet.` : 'No usable rows found.');
+    render(root);
+  };
   root.querySelector('[data-act=file]').onchange = async (e) => {
     const f = e.target.files[0];
     if (!f) return;
-    try { sheets = await readWorkbook(f); setStatus(sheets.length ? `Read ${sheets.length} sheet${sheets.length === 1 ? '' : 's'} from ${f.name}.` : 'No usable rows found.'); }
+    fileName = f.name;
+    try { await afterRead(await readWorkbook(f), f.name); }
     catch (err) { setStatus(`Could not read that file: ${err.message}`); }
-    render(root);
   };
   root.querySelector('[data-act=read-paste]').onclick = async () => {
     const text = root.querySelector('[data-act=paste]').value;
     if (!text.trim()) return;
-    try { sheets = await readWorkbook(text, true); if (sheets[0]) sheets[0].name = 'Pasted rows'; setStatus(sheets.length ? 'Read the pasted rows.' : 'Nothing recognisable there.'); }
+    try { const res = await readWorkbook(text, true); if (res.sheets[0]) res.sheets[0].name = 'Pasted rows'; await afterRead(res, 'the pasted rows'); }
     catch (err) { setStatus(`Could not read that: ${err.message}`); }
-    render(root);
   };
   root.querySelector('[data-sheets]').addEventListener('change', (e) => {
     const sec = e.target.closest('[data-sheet]');
     if (!sec) return;
     const s = sheets[+sec.dataset.sheet];
-    if (e.target.dataset.act === 'type') { s.type = e.target.value; s.mapping = guessMapping(s.type, s.headers); render(root); }
+    if (e.target.dataset.act === 'type') { s.type = e.target.value; s.mapping = guessMapping(s.type, s.headers, s.rows); render(root); }
     else if (e.target.dataset.col !== undefined) {
       const i = +e.target.dataset.col;
-      if (e.target.value) { for (const k of Object.keys(s.mapping)) if (s.mapping[k] === e.target.value) delete s.mapping[k]; s.mapping[i] = e.target.value; }
+      if (e.target.value) { if (e.target.value !== 'ignore') for (const k of Object.keys(s.mapping)) if (s.mapping[k] === e.target.value) delete s.mapping[k]; s.mapping[i] = e.target.value; }
       else delete s.mapping[i];
       render(root);
     }
@@ -75,14 +104,40 @@ export function render(root) {
     const s = sheets[+btn.closest('[data-sheet]').dataset.sheet];
     const counts = mergeInto(convert(s));
     s.done = true;
+    if (!trip.name && fileName) trip.name = fileName.replace(/\.[^.]+$/, '').replace(/[_-]?\s*\d{1,2}[._-]\d{1,2}[._-]\d{2,4}\s*$/, '').replace(/[_-]+/g, ' ').trim();
     save(true);
     const parts = [];
-    if (counts.hotels) parts.push(`${counts.hotels} stays`);
-    if (counts.tickets) parts.push(`${counts.tickets} tickets`);
-    if (counts.items) parts.push(`${counts.items} itinerary items across ${counts.days} new days`);
+    if (counts.items) parts.push(`${counts.items} stops across ${counts.days} new day${counts.days === 1 ? '' : 's'}`);
+    if (counts.hotels) parts.push(`${counts.hotels} stay${counts.hotels === 1 ? '' : 's'}`);
+    if (counts.tickets) parts.push(`${counts.tickets} ticket${counts.tickets === 1 ? '' : 's'}`);
     if (counts.food) parts.push(`${counts.food} food spots`);
     if (counts.spots) parts.push(`${counts.spots} spots`);
-    setStatus(parts.length ? `Imported ${parts.join(', ')}. Next: locate them under Trip so they show on the map.` : 'Nothing was imported. Check the column mapping, especially the name or activity column.');
+    if (counts.notes) parts.push('notes');
+    setStatus(parts.length ? `Imported ${parts.join(', ')}. Next: locate the places so they show on the map, then check the itinerary and tickets.` : 'Nothing was imported. Check the column roles, especially the name or activity column.');
     render(root);
   });
+  const lb = root.querySelector('[data-act=locate]');
+  if (lb) lb.onclick = async () => { await locateAll(root.querySelector('[data-progress]'), lb); };
+  const ib = root.querySelector('[data-act=images]');
+  if (ib) ib.onclick = async () => {
+    ib.disabled = true;
+    for (const im of images) { const key = uid(); await putBlob(key, im.blob); trip.mood.push({ id: uid(), blob: key, caption: im.caption }); }
+    imagesDone = true;
+    save(true);
+    setStatus(`Added ${images.length} pictures to the moodboard. They live on this device only.`);
+    render(root);
+  };
+}
+
+// caption for a picture anchored at a row: a short lone text cell within a few rows
+function labelNear(grid, row) {
+  if (!grid) return '';
+  for (const off of [0, 1, 2, -1, -2, 3, -3]) {
+    const r = grid[row + off];
+    if (!r) continue;
+    const cells = r.filter((v) => v != null && v !== '');
+    const text = cells.filter((v) => typeof v === 'string' && v.length <= 40 && !/\d{3,}/.test(v));
+    if (cells.length <= 3 && text.length >= 1 && text.length === cells.filter((v) => typeof v === 'string').length) return text.join(' · ');
+  }
+  return '';
 }

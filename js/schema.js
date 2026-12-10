@@ -25,6 +25,7 @@ export const FIELDS = {
     { key: 'date', label: 'Date', type: 'date', half: true },
     { key: 'city', label: 'City', half: true },
     { key: 'title', label: 'Title', placeholder: 'e.g. Temples and the river' },
+    { key: 'notes', label: 'Notes for the day', type: 'textarea' },
   ],
   food: [
     { key: 'name', label: 'Name', req: true },

@@ -14,20 +14,83 @@ export function queryFor(o) {
   return parts.filter(Boolean).join(', ').trim();
 }
 
-export async function geocode(q) {
-  q = (q || '').trim();
-  if (!q) return null;
-  if (q in cache) return cache[q];
+// "Calle Santiago no4, planta 1, Old Town, 41003 Seville, Spain" -> "Calle Santiago 4, Seville"
+export function simplifyAddress(address, city = '') {
+  const segs = String(address || '').split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
+  if (!segs.length) return '';
+  const unit = /\b(planta|piso|floor|apt|apartment|unit|suite|esq|dto|izq|der|bajo|\d+º|\d+ª|\d+(st|nd|rd|th)\s+floor|room)\b/i;
+  const clean = (x) => x.replace(/\b(n[oº°]?\.?\s*|number\s+|#)(\d+)/i, '$2').replace(/\b\d{4,5}(-\d{3})?\b/g, '').replace(/\s{2,}/g, ' ').trim();
+  const kept = [];
+  const seen = new Set();
+  for (const seg of segs) {
+    const c = clean(seg);
+    if (!c || unit.test(seg)) continue;
+    if (/^\d+[a-z]?$/i.test(c)) { if (kept.length === 1 && !/\d/.test(kept[0])) kept[0] += ` ${c}`; continue; }
+    const key = c.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key); kept.push(c);
+  }
+  if (!kept.length) return '';
+  const street = kept[0];
+  const town = city || kept.find((k, i) => i > 0 && /^[A-Za-zÀ-ÿ' .-]+$/.test(k) && !/spain|portugal|france|italy|japan|united|kingdom|states|germany|españa/i.test(k) && kept.length > 2 && i === kept.length - 2) || kept[kept.length - 1];
+  return town && town !== street ? `${street}, ${town}` : street;
+}
+
+async function nominatim(q) {
   const wait = Math.max(0, last + 1100 - Date.now());
   if (wait) await sleep(wait);
   last = Date.now();
   const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error(`geocoder ${r.status}`);
   const j = await r.json();
-  const res = j[0] ? { lat: +j[0].lat, lng: +j[0].lon, label: j[0].display_name } : null;
+  return j[0] ? { lat: +j[0].lat, lng: +j[0].lon, label: j[0].display_name } : null;
+}
+let lastPhoton = 0;
+async function photon(q) {
+  const wait = Math.max(0, lastPhoton + 700 - Date.now());
+  if (wait) await sleep(wait);
+  lastPhoton = Date.now();
+  const r = await fetch(`https://photon.komoot.io/api/?limit=1&q=${encodeURIComponent(q)}`);
+  if (!r.ok) throw new Error(`geocoder ${r.status}`);
+  const j = await r.json();
+  const f = j.features && j.features[0];
+  if (!f) return null;
+  const p = f.properties || {};
+  return { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], label: [p.name, p.street, p.housenumber, p.city || p.county, p.country].filter(Boolean).join(', ') };
+}
+
+export async function geocode(q) {
+  q = (q || '').trim();
+  if (!q) return null;
+  if (q in cache) return cache[q];
+  const res = await nominatim(q);
   cache[q] = res;
   try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch {}
   return res;
+}
+
+// Tries the exact text first, then a simplified street address, then a typo-tolerant search.
+export async function locate(o) {
+  const city = (o.city || '').trim();
+  const name = (o.name || o.title || '').trim();
+  const tries = [];
+  const push = (fn, q) => { q = (q || '').trim(); if (q && !tries.some((t) => t.q === q && t.fn === fn)) tries.push({ fn, q }); };
+  if (o.address) { push(nominatim, queryFor(o)); push(nominatim, simplifyAddress(o.address, city)); }
+  if (name) push(nominatim, [name, city].filter(Boolean).join(', '));
+  if (o.address) push(photon, simplifyAddress(o.address, city));
+  if (name) push(photon, [name, city].filter(Boolean).join(' '));
+  for (const t of tries) {
+    const key = `${t.fn === photon ? 'p:' : ''}${t.q}`;
+    let res;
+    if (key in cache) res = cache[key];
+    else {
+      res = await t.fn(t.q);
+      cache[key] = res;
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch {}
+    }
+    if (res) return res;
+  }
+  return null;
 }
 
 export async function walkRoute(points) {
@@ -42,6 +105,18 @@ export async function walkRoute(points) {
     line: route.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
     m: route.distance, s: route.duration,
   };
+}
+
+// shortest walking order through the points, first and last fixed
+export async function optimizeRoute(points) {
+  const coords = points.map((p) => `${p.lng},${p.lat}`).join(';');
+  const r = await fetch(`https://routing.openstreetmap.de/routed-foot/trip/v1/driving/${coords}?source=first&destination=last&roundtrip=false&overview=full&geometries=geojson`);
+  if (!r.ok) throw new Error(`router ${r.status}`);
+  const j = await r.json();
+  if (j.code !== 'Ok' || !j.trips?.[0]) throw new Error(j.code || 'no route');
+  const t = j.trips[0];
+  const order = j.waypoints.map((w, i) => ({ i, pos: w.waypoint_index })).sort((a, b) => a.pos - b.pos).map((o) => o.i);
+  return { order, legs: t.legs.map((l) => ({ m: l.distance, s: l.duration })), line: t.geometry.coordinates.map(([lng, lat]) => [lat, lng]), m: t.distance, s: t.duration };
 }
 
 export const WMO = {

@@ -11,7 +11,12 @@ export function normalize(t) {
   for (const k of ['hotels', 'days', 'food', 'spots', 'tickets', 'mood']) if (!Array.isArray(out[k])) out[k] = [];
   if (!out.cityCoords || typeof out.cityCoords !== 'object') out.cityCoords = {};
   for (const k of ['hotels', 'days', 'food', 'spots', 'tickets', 'mood']) for (const o of out[k]) if (!o.id) o.id = uid();
-  for (const d of out.days) { if (!Array.isArray(d.items)) d.items = []; for (const it of d.items) if (!it.id) it.id = uid(); }
+  for (const d of out.days) {
+    if (!Array.isArray(d.items)) d.items = [];
+    const needsSeq = d.items.some((it) => typeof it.seq !== 'number');
+    const ordered = needsSeq ? [...d.items].sort((a, b) => (a.time || '99').localeCompare(b.time || '99')) : d.items;
+    ordered.forEach((it, i) => { if (!it.id) it.id = uid(); if (needsSeq) it.seq = i; });
+  }
   return out;
 }
 function load() {
@@ -43,7 +48,10 @@ export function sortedDays() {
   return [...trip.days].sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.title || '').localeCompare(b.title || ''));
 }
 export function sortedItems(day) {
-  return [...day.items].sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+  return [...day.items].sort((a, b) => ((a.seq ?? 0) - (b.seq ?? 0)) || (a.time || '99').localeCompare(b.time || '99'));
+}
+export function nextSeq(day) {
+  return day.items.reduce((m, it) => Math.max(m, it.seq ?? 0), -1) + 1;
 }
 export function cities() {
   const s = new Set();
