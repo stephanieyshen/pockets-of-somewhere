@@ -26,7 +26,15 @@ export async function locateAll(progressEl, btn) {
     if (progressEl) progressEl.textContent = `${i + 1} of ${list.length}: ${t.q}`;
     try {
       const r = await locate(t.info);
-      if (r) { found++; if (t.o) { t.o.lat = r.lat; t.o.lng = r.lng; } else trip.cityCoords[t.city] = { lat: r.lat, lng: r.lng }; }
+      if (r) {
+        found++;
+        if (t.o) {
+          t.o.lat = r.lat; t.o.lng = r.lng;
+          if (r.mapsUrl) { if ('maps' in t.o || 'tags' in t.o) { if (!t.o.maps) t.o.maps = r.mapsUrl; } else if (!t.o.link) t.o.link = r.mapsUrl; }
+          if (r.rating != null && 'rating' in t.o && t.o.rating == null) t.o.rating = r.rating;
+          if (r.address && !t.o.address && 'address' in t.o) t.o.address = r.address;
+        } else trip.cityCoords[t.city] = { lat: r.lat, lng: r.lng };
+      }
       else missed.push(t.q);
     } catch (err) { if (progressEl) progressEl.textContent = `Stopped: ${err.message}`; save(); return { found, missed, stopped: true }; }
     if (i % 5 === 4) save(true);

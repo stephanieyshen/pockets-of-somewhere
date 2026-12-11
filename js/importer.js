@@ -67,15 +67,15 @@ const SYN = {
     notes: [...common.notes, 'why', 'hours', 'price', 'budget', 'reservation'],
   },
   spots: {
-    name: ['spot', 'attraction', 'sight', 'place', 'name', 'poi', 'site', 'landmark', 'where', 'activity', 'thing', 'place name', 'sights'],
+    name: ['spot', 'attraction', 'sight', 'place', 'name', 'poi', 'site', 'landmark', 'where', 'activity', 'thing', 'place name', 'sights', 'title'],
     city: common.city, address: common.address,
-    maps: ['google maps', 'maps', 'map', 'map link', 'google', 'gmaps'],
+    maps: ['google maps', 'maps', 'map', 'map link', 'google', 'gmaps', 'url', 'link'],
     insta: ['instagram', 'insta', 'ig'],
     tiktok: ['tiktok', 'tik tok', 'tt'],
     rating: ['rating', 'stars', 'score', 'reviews', 'google rating', 'review'],
     tags: ['tags', 'category', 'type', 'famous for', 'kind', 'vibe', 'theme', 'tag'],
     visited: ['visited', 'done', 'been', 'went', 'seen'],
-    notes: [...common.notes, 'why', 'hours', 'price', 'cost', 'duration', 'opening hours', 'tickets'],
+    notes: [...common.notes, 'why', 'hours', 'price', 'cost', 'duration', 'opening hours', 'tickets', 'comment'],
   },
   wide: {
     date: ['date', 'day', 'dates', 'when'],
@@ -199,6 +199,11 @@ function guessWide(headers, rows) {
   return map;
 }
 
+// a Google Maps list exported with Takeout: Title, Note, URL, Tags
+function takeoutLike(headers, rows) {
+  const u = headers.findIndex((h) => /^(url|link)$/i.test(h.trim()));
+  return u >= 0 && rows.slice(0, 10).filter((r) => /google\.[a-z.]+\/maps|maps\.app\.goo\.gl/.test(String(r[u] || ''))).length >= Math.min(2, rows.length);
+}
 export function guessType(sheetName, headers, rows) {
   const nonEmptyCols = headers.filter((_, i) => rows.some((r) => r[i] != null && r[i] !== '')).length;
   const strings = rows.flatMap((r) => r.filter((v) => typeof v === 'string'));
@@ -216,6 +221,7 @@ export function guessType(sheetName, headers, rows) {
     if (t === 'hotels' && fields.has('checkIn') && fields.has('checkOut')) s += 3;
     if (t === 'days' && fields.has('date') && fields.has('title')) s += 2;
     if (t === 'spots' && (fields.has('insta') || fields.has('tiktok') || fields.has('rating'))) s += 2;
+    if (t === 'spots' && takeoutLike(headers, rows)) s += 6;
     if (t === 'food' && fields.has('cuisine')) s += 2;
     if (t === 'hotels' && !fields.has('checkIn') && !fields.has('checkOut') && !SHEET_HINTS.hotels.test(sheetName + ' ' + headers.join(' '))) s -= 1;
     scores[t] = s;
@@ -470,7 +476,9 @@ export function convert(sheet) {
     } else if (type === 'spots') {
       const name = str(get(row, 'name')); if (!name) return;
       const r = parseFloat(String(get(row, 'rating') ?? '').replace(/[^\d.]/g, ''));
-      out.spots.push({ name, city: str(get(row, 'city')), tags: str(get(row, 'tags')), address: str(get(row, 'address')), maps: asUrl(get(row, 'maps')) || linkFor('name') || '', insta: asUrl(get(row, 'insta')), tiktok: asUrl(get(row, 'tiktok')), rating: isNaN(r) ? null : r, visited: truthy(get(row, 'visited')), notes: str(get(row, 'notes')) });
+      const spot = { name, city: str(get(row, 'city')), tags: str(get(row, 'tags')), address: str(get(row, 'address')), maps: asUrl(get(row, 'maps')) || linkFor('name') || '', insta: asUrl(get(row, 'insta')), tiktok: asUrl(get(row, 'tiktok')), rating: isNaN(r) ? null : r, visited: truthy(get(row, 'visited')), notes: str(get(row, 'notes')) };
+      if (sheet.coords && sheet.coords[ri]) { spot.lat = sheet.coords[ri][0]; spot.lng = sheet.coords[ri][1]; }
+      out.spots.push(spot);
     }
   });
   return out;
@@ -545,6 +553,27 @@ function convertWide(sheet, year) {
   }
   out.hotels = out.hotels.map((h) => ({ name: h.name || `Stay in ${h.city || 'town'}`, city: h.city, address: h.address, checkIn: h.first, checkOut: addDays(h.last, 1), confirmation: '', price: h.price, link: h.link, notes: h.notes }));
   return out;
+}
+
+// Google Takeout "Saved Places.json" (GeoJSON) -> a spots sheet with coordinates
+export function readTakeoutJSON(text) {
+  const j = JSON.parse(text);
+  const feats = Array.isArray(j.features) ? j.features : null;
+  if (!feats) return null;
+  const rows = [], coords = [];
+  for (const f of feats) {
+    const p = f.properties || {};
+    const loc = p.location || p.Location || {};
+    const name = p.Title || p.title || loc.name || loc.Name || '';
+    const url = p.google_maps_url || p['Google Maps URL'] || p.url || '';
+    if (!name && !url) continue;
+    rows.push([name || 'Saved place', loc.address || loc.Address || '', url, p.Comment || p.comment || p.Note || p.note || '', (p.date || p.Published || '').slice(0, 10)]);
+    const c = f.geometry && f.geometry.coordinates;
+    coords.push(Array.isArray(c) && c.length >= 2 && Math.abs(c[1]) <= 90 ? [c[1], c[0]] : null);
+  }
+  if (!rows.length) return null;
+  const headers = ['Title', 'Address', 'URL', 'Note', 'Saved'];
+  return { name: 'Google Maps saved places', headers, rows, rowLinks: rows.map(() => [null, null, null, null, null]), coords, type: 'spots', mapping: { 0: 'name', 1: 'address', 2: 'maps', 3: 'notes' } };
 }
 
 // merge converted records into the trip; returns counts

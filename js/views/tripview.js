@@ -16,7 +16,15 @@ export function render(root) {
       <div class="field half"><label for="t-start">First day</label><input id="t-start" type="date" name="start" value="${esc(trip.start)}"></div>
       <div class="field half"><label for="t-end">Last day</label><input id="t-end" type="date" name="end" value="${esc(trip.end)}"></div>
       <div class="field"><label for="t-notes">Notes shown on Today (addresses, numbers, wifi, phrases, anything you keep looking up)</label><textarea id="t-notes" name="notes" rows="5">${esc(trip.notes)}</textarea></div>
+      <div class="field"><label for="t-gmaps">Google Maps API key (optional)</label><input id="t-gmaps" name="gmapsKey" value="${esc(trip.gmapsKey || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…"></div>
     </form>
+    <details class="small muted gmaps-help"><summary>Setting up the Google Maps key</summary>
+      <ol>
+        <li>Open <a href="https://console.cloud.google.com/google/maps-apis/api-list" target="_blank" rel="noopener">Google Cloud Console, Maps APIs</a>, pick or create a project with billing on, and enable <b>Maps JavaScript API</b> and <b>Places API (New)</b>.</li>
+        <li>Under <a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener">Keys &amp; Credentials</a> create an API key. Restrict it: application restriction “Websites”, allowed referrers <span class="conf">${esc(location.origin)}/*</span> and <span class="conf">http://localhost:8000/*</span>; API restriction to the two APIs above.</li>
+        <li>Paste the key here. It is saved on this device and travels with the share link, not in the site's code. With it, the map is Google's, pins come from Google Places (with the place's Google Maps link and rating), and “Locate” uses Google first.</li>
+        <li>Bookmarking into your Google Maps account itself has no public API. Each pin's “Open in Google Maps” link lands on the exact place, where Save is one tap. The other way round works: export your saved lists with <a href="https://takeout.google.com/" target="_blank" rel="noopener">Google Takeout</a> (Maps, your places) and drop the CSV or Saved Places JSON on the Import page.</li>
+      </ol></details>
 
     <div class="section-head"><h2>Stays</h2><div class="toolbar"><button class="btn" data-act="add-hotel">Add a stay</button></div></div>
     ${hotels.length ? `<ul class="rows">${hotels.map((h) => `<li class="row" data-id="${h.id}">
@@ -41,7 +49,7 @@ export function render(root) {
     <p class="small muted" data-share></p>`;
 
   const form = root.querySelector('[data-form]');
-  form.addEventListener('change', () => { for (const k of ['name', 'start', 'end', 'notes']) trip[k] = form.elements[k].value.trim(); save(); });
+  form.addEventListener('change', () => { for (const k of ['name', 'start', 'end', 'notes', 'gmapsKey']) trip[k] = form.elements[k].value.trim(); save(); });
   form.addEventListener('submit', (e) => e.preventDefault());
 
   root.addEventListener('click', async (e) => {

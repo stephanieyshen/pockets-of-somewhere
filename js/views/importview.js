@@ -1,6 +1,6 @@
 import { trip, save } from '../store.js';
 import { esc, uid } from '../util.js';
-import { readWorkbook, TYPES, FIELD_LABELS, guessMapping, convert, mergeInto, toISODate, toTime } from '../importer.js';
+import { readWorkbook, readTakeoutJSON, TYPES, FIELD_LABELS, guessMapping, convert, mergeInto, toISODate, toTime } from '../importer.js';
 import { extractImages } from '../xlsximg.js';
 import { putBlob } from '../idb.js';
 import { locateAll, targets } from '../locate.js';
@@ -38,7 +38,7 @@ export function render(root) {
   root.innerHTML = `<div class="section-head"><h2>Import</h2></div>
     <p>Drop in the spreadsheet you have been planning in. Each sheet is read separately: what it holds and which column is which are guessed, and you can correct both before importing. Excel, Numbers exported to Excel, Google Sheets downloaded as .xlsx, and CSV all work.</p>
     <div class="import-controls">
-      <label class="btn">Choose a file<input type="file" hidden data-act="file" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.ods"></label>
+      <label class="btn">Choose a file<input type="file" hidden data-act="file" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.ods,.json"></label>
       <span class="muted small">or paste rows below (copied straight from a sheet)</span>
     </div>
     <textarea data-act="paste" class="paste" placeholder="Paste cells here, then press Read"></textarea>
@@ -56,6 +56,7 @@ export function render(root) {
         <li>Trains and flights: from, to, date, departure, arrival, carrier, number, seat, confirmation, price.</li>
         <li>Food and tourist spots: name, city, address, links, cuisine or tags, must-try or rating, notes.</li>
         <li>Hyperlinks on cells are kept. Pictures embedded in the workbook can be added to the moodboard. Sheets of free text are skipped unless you choose otherwise.</li>
+        <li>Google Maps saved lists: export with Google Takeout (Maps, your places). A list's CSV (Title, Note, URL, Tags) or the Saved Places JSON becomes spots with their Google Maps links and, from the JSON, coordinates.</li>
       </ul></details>
     <div data-sheets>${sheets.map(sheetHTML).join('')}</div>`;
 
@@ -77,7 +78,13 @@ export function render(root) {
     const f = e.target.files[0];
     if (!f) return;
     fileName = f.name;
-    try { await afterRead(await readWorkbook(f), f.name); }
+    try {
+      if (/\.json$/i.test(f.name)) {
+        const sheet = readTakeoutJSON(await f.text());
+        if (!sheet) { setStatus('That JSON is not a Google Maps export. A trip backup is restored under Trip.'); return; }
+        await afterRead({ sheets: [sheet], rawGrids: {}, buf: null }, f.name);
+      } else await afterRead(await readWorkbook(f), f.name);
+    }
     catch (err) { setStatus(`Could not read that file: ${err.message}`); }
   };
   root.querySelector('[data-act=read-paste]').onclick = async () => {

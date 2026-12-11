@@ -1,10 +1,10 @@
-const VERSION = 'pockets-v2';
+const VERSION = 'pockets-v3';
 const TILES = 'pockets-tiles';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './favicon.svg', './icon-192.png', './icon-512.png',
   './css/style.css', './vendor/leaflet.css', './vendor/leaflet.js', './vendor/xlsx.full.min.js', './vendor/lz-string.min.js',
   './vendor/images/marker-icon.png', './vendor/images/marker-icon-2x.png', './vendor/images/marker-shadow.png', './vendor/images/layers.png', './vendor/images/layers-2x.png',
-  './js/app.js', './js/store.js', './js/util.js', './js/idb.js', './js/geo.js', './js/schema.js', './js/editor.js', './js/ui.js', './js/importer.js', './js/locate.js', './js/xlsximg.js',
+  './js/app.js', './js/store.js', './js/util.js', './js/idb.js', './js/geo.js', './js/schema.js', './js/editor.js', './js/ui.js', './js/importer.js', './js/locate.js', './js/xlsximg.js', './js/gmaps.js',
   './js/views/today.js', './js/views/itinerary.js', './js/views/mapview.js', './js/views/places.js', './js/views/tickets.js', './js/views/mood.js', './js/views/importview.js', './js/views/tripview.js',
 ];
 
@@ -20,12 +20,12 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) {
     // map tiles: cache first, so an area you have looked at stays visible offline
-    if (/basemaps\.cartocdn\.com|tile\.openstreetmap\.org/.test(url.host)) {
+    if (/tile\.openstreetmap\.org/.test(url.host)) {
       e.respondWith(caches.open(TILES).then(async (c) => {
         const hit = await c.match(req);
         if (hit) return hit;
         const r = await fetch(req);
-        if (r.ok) c.put(req, r.clone());
+        if (r.ok) { const copy = r.clone(); c.put(req, copy); }
         return r;
       }).catch(() => fetch(req)));
     }
@@ -33,7 +33,7 @@ self.addEventListener('fetch', (e) => {
   }
   // app files: network first so updates arrive, cache as the fallback for offline use
   e.respondWith(fetch(req).then((r) => {
-    if (r.ok) caches.open(VERSION).then((c) => c.put(req, r.clone()));
+    if (r.ok) { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
     return r;
   }).catch(() => caches.match(req).then((hit) => hit || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error()))));
 });

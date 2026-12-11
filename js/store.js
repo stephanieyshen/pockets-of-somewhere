@@ -4,7 +4,7 @@ const KEY = 'pos.trip.v1';
 const listeners = new Set();
 
 export function blankTrip() {
-  return { v: 1, name: '', start: '', end: '', notes: '', cityCoords: {}, hotels: [], days: [], food: [], spots: [], tickets: [], mood: [] };
+  return { v: 1, name: '', start: '', end: '', notes: '', gmapsKey: '', cityCoords: {}, hotels: [], days: [], food: [], spots: [], tickets: [], mood: [] };
 }
 export function normalize(t) {
   const out = { ...blankTrip(), ...(t || {}) };

@@ -54,10 +54,16 @@ export function openEditor({ title, fields, values = {}, onSave, onDelete, locat
       <button type="submit" class="btn">${esc(saveLabel)}</button>
     </div></form>`;
   const form = dlg.querySelector('form');
+  let hit = null;
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     for (const f of fields) if (f.req && !form.elements[f.key].value.trim()) { form.elements[f.key].focus(); return; }
     const out = collect(form, fields, locate);
+    if (hit && out.lat === +hit.lat.toFixed(5) && out.lng === +hit.lng.toFixed(5)) {
+      if (hit.mapsUrl) { if ('maps' in out && !out.maps) out.maps = hit.mapsUrl; else if ('link' in out && !out.link) out.link = hit.mapsUrl; }
+      if (hit.rating != null && 'rating' in out && (out.rating == null || out.rating === '')) out.rating = hit.rating;
+      if (hit.address && 'address' in out && !out.address) out.address = hit.address;
+    }
     dlg.close();
     onSave(out);
   });
@@ -73,7 +79,7 @@ export function openEditor({ title, fields, values = {}, onSave, onDelete, locat
     hint.textContent = `Looking up “${q}”…`;
     try {
       const r = await locate({ ...values, ...vals });
-      if (r) { form.elements.coords.value = `${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`; hint.textContent = r.label; }
+      if (r) { hit = r; form.elements.coords.value = `${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`; hint.textContent = `${r.label}${r.mapsUrl ? ' (Google Maps link will be saved too)' : ''}`; }
       else hint.textContent = 'Nothing found. Try adding a street address or the city.';
     } catch { hint.textContent = 'Lookup failed. Are you offline?'; }
   };

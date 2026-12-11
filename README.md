@@ -5,7 +5,7 @@ Single-trip travel planner. Static site, no build step, no backend. Data stays i
 ## Pages
 - Today: the current day's plan with the next stop marked, hotel for the night, tickets for the day, weather (Open-Meteo, up to 16 days ahead, needs a located hotel or city), food and spots still to do in that city, trip notes. Date arrows to look at other days.
 - Itinerary: days with roman numerals, stops in manual order (arrows to move, "Sort by time"), done circles, hours per stop, day notes, straight-line walking estimates between located stops and a total per day, "Walking times" fetches real foot routing (routing.openstreetmap.de), "Route" opens the day in Google Maps walking directions (max 9 waypoints). "Create every day" fills in the trip's date range.
-- Map: Leaflet with CARTO Positron tiles, no API key. Stays, food, spots and a chosen day's numbered stops. Tap the map to drop a pin as a spot, food place or stop on the selected day. Pins are draggable; dragging updates the stored coordinates. "Draw walking route" draws the day's foot path and saves leg times to the itinerary. "Optimise order" asks the OSRM trip service for the shortest walk through the day's located stops, first and last fixed, and reorders them.
+- Map: Google Maps when a key is set under Trip (light custom style, Places search box, Google place links and ratings on pins), otherwise Leaflet with OpenStreetMap tiles desaturated by CSS. CARTO's free tiles now require a key and are no longer used. Stays, food, spots and a chosen day's numbered stops. Tap the map to drop a pin as a spot, food place or stop on the selected day. Pins are draggable; dragging updates the stored coordinates. "Draw walking route" draws the day's foot path and saves leg times to the itinerary. "Optimise order" asks the OSRM trip service for the shortest walk through the day's located stops, first and last fixed, and reorders them.
 - Food and Spots: grouped by city, must-try star, tried/visited circles, Maps/Instagram/TikTok links, "to itinerary" puts a place on a day. "Find more" rows link to Google Maps top-rated searches, TikTok, Instagram, Reddit, Atlas Obscura for each city.
 - Tickets: trains, flights, buses, ferries grouped by date with the next departure marked.
 - Moodboard: image links, uploaded photos (stored in IndexedDB on that device only) and pinned text.
@@ -32,8 +32,14 @@ Single-trip travel planner. Static site, no build step, no backend. Data stays i
 - `index.html`, `css/style.css`, `js/` (ES modules, no bundler), `vendor/` (Leaflet 1.9.4, SheetJS 0.20.3, lz-string 1.5.0), `sw.js`, `manifest.webmanifest`.
 - Run locally with any static server, e.g. `python3 -m http.server`. The service worker only registers on https or localhost.
 
+## Google Maps
+- Key is stored in the trip (`trip.gmapsKey`), never in the repo; it travels with the share link. Needs Maps JavaScript API and Places API (New) enabled, restricted to the site's referrer.
+- With a key: map tiles and base map from Google (classic `google.maps.Marker`, JSON styles), place search and geocoding through `Place.searchByText` (fields: location, displayName, formattedAddress, googleMapsURI, rating), which stores the place's Google Maps link (`maps` on spots, `link` elsewhere) and rating. Walking routes and ordering still use OSRM, so no Directions API is needed. Auth failure (`gm_authFailure`) falls back to OpenStreetMap with a notice.
+- No public API exists for saving places to a Google account's lists; every pin links to its exact Google Maps place where Save is one tap. The reverse works: Google Takeout exports (a list's CSV with Title, Note, URL, Tags, or Saved Places JSON) import as spots on the Import page, JSON with coordinates.
+
 ## Geocoding
+- Google Places first when a key is set, then the order below.
 - Order of attempts per place: exact text on Nominatim, simplified street address (unit, floor and postcode removed) on Nominatim, name plus city on Nominatim, then the same on Photon (photon.komoot.io), which tolerates typos ("Casa Batlo"). Results are cached in `localStorage`. Roughly one to two seconds per place.
 
 ## External services (all keyless)
-- Tiles: basemaps.cartocdn.com. Geocoding: nominatim.openstreetmap.org (1 request/second limit) and photon.komoot.io. Foot routing and trip optimisation: routing.openstreetmap.de. Weather: api.open-meteo.com.
+- Tiles: tile.openstreetmap.org (or Google with a key). Geocoding: nominatim.openstreetmap.org (1 request/second limit) and photon.komoot.io. Foot routing and trip optimisation: routing.openstreetmap.de. Weather: api.open-meteo.com.

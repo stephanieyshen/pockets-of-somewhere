@@ -75,6 +75,8 @@ export function fmtDur(s) {
 }
 function placeQuery(o) { return [o.name || o.title, o.address, o.city].filter(Boolean).join(', '); }
 export function mapsLink(o) {
+  if (o.maps && /^https?:/.test(o.maps)) return o.maps;
+  if (o.link && /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/.test(o.link)) return o.link;
   if (hasCoords(o)) return `https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}`;
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(placeQuery(o))}`;
 }

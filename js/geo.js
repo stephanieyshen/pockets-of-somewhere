@@ -1,4 +1,6 @@
 import { sleep } from './util.js';
+import { trip } from './store.js';
+import * as gm from './gmaps.js';
 
 const CACHE_KEY = 'pos.geocache.v1';
 let cache = {};
@@ -73,6 +75,19 @@ export async function geocode(q) {
 export async function locate(o) {
   const city = (o.city || '').trim();
   const name = (o.name || o.title || '').trim();
+  if (gm.enabled()) {
+    const q = o.address ? queryFor(o) : [name, city].filter(Boolean).join(', ');
+    const key = `g:${q}`;
+    try {
+      if (key in cache) { if (cache[key]) return cache[key]; }
+      else {
+        const r = await gm.searchPlace(q, trip.cityCoords[city]);
+        cache[key] = r;
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch {}
+        if (r) return r;
+      }
+    } catch (e) { console.warn('google places', e); }
+  }
   const tries = [];
   const push = (fn, q) => { q = (q || '').trim(); if (q && !tries.some((t) => t.q === q && t.fn === fn)) tries.push({ fn, q }); };
   if (o.address) { push(nominatim, queryFor(o)); push(nominatim, simplifyAddress(o.address, city)); }
