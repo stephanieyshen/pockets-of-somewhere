@@ -4,13 +4,13 @@ const KEY = 'pos.trip.v1';
 const listeners = new Set();
 
 export function blankTrip() {
-  return { v: 1, name: '', start: '', end: '', notes: '', gmapsKey: '', cityCoords: {}, hotels: [], days: [], food: [], spots: [], tickets: [], mood: [] };
+  return { v: 1, name: '', start: '', end: '', notes: '', gmapsKey: '', cityCoords: {}, hotels: [], days: [], food: [], spots: [], tickets: [], mood: [], checklist: [] };
 }
 export function normalize(t) {
   const out = { ...blankTrip(), ...(t || {}) };
-  for (const k of ['hotels', 'days', 'food', 'spots', 'tickets', 'mood']) if (!Array.isArray(out[k])) out[k] = [];
+  for (const k of ['hotels', 'days', 'food', 'spots', 'tickets', 'mood', 'checklist']) if (!Array.isArray(out[k])) out[k] = [];
   if (!out.cityCoords || typeof out.cityCoords !== 'object') out.cityCoords = {};
-  for (const k of ['hotels', 'days', 'food', 'spots', 'tickets', 'mood']) for (const o of out[k]) if (!o.id) o.id = uid();
+  for (const k of ['hotels', 'days', 'food', 'spots', 'tickets', 'mood', 'checklist']) for (const o of out[k]) if (!o.id) o.id = uid();
   for (const d of out.days) {
     if (!Array.isArray(d.items)) d.items = [];
     const needsSeq = d.items.some((it) => typeof it.seq !== 'number');
@@ -82,5 +82,5 @@ export function readShareHash() {
   try { return normalize(JSON.parse(LZString.decompressFromEncodedURIComponent(m[1]))); } catch { return null; }
 }
 export function isEmpty() {
-  return !trip.name && !trip.hotels.length && !trip.days.length && !trip.food.length && !trip.spots.length && !trip.tickets.length && !trip.mood.length;
+  return !trip.name && !trip.hotels.length && !trip.days.length && !trip.food.length && !trip.spots.length && !trip.tickets.length && !trip.mood.length && !trip.checklist.length;
 }

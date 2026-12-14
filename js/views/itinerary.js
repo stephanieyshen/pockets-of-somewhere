@@ -83,7 +83,9 @@ export function bind(root) {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
     const act = btn.dataset.act;
+    if (!['toggle', 'add-day', 'fill-days', 'edit-day', 'add-item', 'edit-item', 'walk', 'up', 'down', 'sort-time'].includes(act)) return;
     const dayEl = btn.closest('[data-day]');
+    if (act === 'toggle' && !dayEl) return;
     const day = dayEl ? dayById(dayEl.dataset.day) : null;
     const itemEl = btn.closest('[data-item]');
     const item = day && itemEl ? day.items.find((x) => x.id === itemEl.dataset.item) : null;

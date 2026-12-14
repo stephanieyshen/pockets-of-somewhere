@@ -9,6 +9,7 @@ Single-trip travel planner. Static site, no build step, no backend. Data stays i
 - Food and Spots: grouped by city, must-try star, tried/visited circles, Maps/Instagram/TikTok links, "to itinerary" puts a place on a day. "Find more" rows link to Google Maps top-rated searches, TikTok, Instagram, Reddit, Atlas Obscura for each city.
 - Tickets: trains, flights, buses, ferries grouped by date with the next departure marked.
 - Moodboard: image links, uploaded photos (stored in IndexedDB on that device only) and pinned text.
+- Checklist: four lists (Bookings, Before leaving, Packing, During the trip) with due dates, overdue marking and a countdown. One button adds a booking reminder for every ticket or stay that has no confirmation code yet (due three days before a ticket, a week before a stay); other buttons add packing and before-leaving basics. Open items show on Today: all of them before the trip, the due ones during it.
 - Import: reads .xlsx/.csv or pasted cells. Each sheet gets a guessed type and column roles, both editable before importing. Types: itinerary with one row per day (wide), itinerary with one row per activity, hotels, tickets, food, spots, free text to notes, skip. Pictures embedded in the workbook can be added to the moodboard (captioned from the nearest label row). After importing, a button geocodes everything.
 - Trip: name, dates, notes, stays, "Locate N places", share link, JSON backup and restore.
 

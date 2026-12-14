@@ -1,5 +1,6 @@
 export const KINDS = ['sight', 'food', 'transit', 'hotel', 'other'];
 export const MODES = ['train', 'flight', 'bus', 'ferry', 'car', 'other'];
+export const GROUPS = ['Bookings', 'Before leaving', 'Packing', 'During the trip'];
 
 export const FIELDS = {
   hotel: [
@@ -70,5 +71,11 @@ export const FIELDS = {
   ],
   note: [
     { key: 'text', label: 'Text', type: 'textarea', req: true },
+  ],
+  check: [
+    { key: 'text', label: 'What', req: true },
+    { key: 'group', label: 'List', type: 'select', options: GROUPS, half: true },
+    { key: 'due', label: 'By', type: 'date', half: true },
+    { key: 'notes', label: 'Notes', type: 'textarea' },
   ],
 };

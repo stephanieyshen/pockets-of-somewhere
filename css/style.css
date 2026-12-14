@@ -115,6 +115,11 @@ p { margin: .6rem 0; }
 .discover li { padding: .35rem 0; border-bottom: 1px solid var(--rule-soft); display: flex; gap: .3rem 1rem; flex-wrap: wrap; }
 .discover li span { min-width: 8rem; }
 
+/* checklist */
+.check-row .due { font-variant-numeric: tabular-nums; }
+.check-row.late .name { color: var(--accent); }
+h3 a { border: 0; margin-left: .5rem; }
+
 /* tickets */
 .ticket { display: grid; grid-template-columns: 5rem 1fr auto; gap: .2rem 1rem; padding: .9rem 0; border-bottom: 1px solid var(--rule-soft); align-items: baseline; }
 .ticket .mode { font-size: .66rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); padding-top: .4rem; line-height: 1.6; }

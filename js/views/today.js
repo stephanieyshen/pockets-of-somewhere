@@ -3,6 +3,7 @@ import { esc, fmtDate, relDays, todayISO, addDays, daysBetween, hasCoords, mapsL
 import { dayHTML, bind, nextItemId } from './itinerary.js';
 import { weather } from '../geo.js';
 import { placeLinks, notesHTML, empty } from '../ui.js';
+import { pending, itemHTML as checkHTML, bind as bindChecks } from './checklist.js';
 
 let viewDate = null;
 
@@ -33,6 +34,8 @@ export function render(root) {
   const food = trip.food.filter((f) => !f.tried && (!city || (f.city || '').toLowerCase() === city.toLowerCase()));
   const spots = trip.spots.filter((s) => !s.visited && (!city || (s.city || '').toLowerCase() === city.toLowerCase()));
   const sorted = (arr, flag) => [...arr].sort((a, b) => (b[flag] ? 1 : 0) - (a[flag] ? 1 : 0));
+  const before = r && t < r.start;
+  const todo = before ? pending(10) : pending(6, true);
 
   root.innerHTML = `
     <div class="section-head">
@@ -42,6 +45,7 @@ export function render(root) {
     ${lede ? `<p class="ital muted">${lede}</p>` : ''}
     <div class="today-grid">
       <div>
+        ${todo.length ? `<h3>${before ? 'Before you go' : 'Due now'} <a class="small muted" href="#checklist">checklist</a></h3><ul class="rows compact">${todo.map(checkHTML).join('')}</ul>` : ''}
         ${day ? dayHTML(day, idx, { nowId: nextItemId(day) }) : empty(`Nothing planned for this day. <a href="#itinerary">Open the itinerary</a> to add it.`)}
         ${food.length ? `<h3>Still to eat${city ? ` in ${esc(city)}` : ''}</h3><ul class="rows compact">${sorted(food, 'must').slice(0, 8).map((f) => `<li class="row"><span class="name">${f.must ? '<span class="star">★</span> ' : ''}${esc(f.name)}${f.cuisine ? `<span class="muted"> · ${esc(f.cuisine)}</span>` : ''}</span><span class="links">${placeLinks(f)}</span></li>`).join('')}</ul>` : ''}
         ${spots.length ? `<h3>Still to see${city ? ` in ${esc(city)}` : ''}</h3><ul class="rows compact">${spots.slice(0, 8).map((s) => `<li class="row"><span class="name">${esc(s.name)}${s.tags ? `<span class="muted"> · ${esc(s.tags)}</span>` : ''}</span><span class="links">${placeLinks(s, [['Maps', s.maps], ['Instagram', s.insta], ['TikTok', s.tiktok]])}</span></li>`).join('')}</ul>` : ''}
@@ -62,6 +66,7 @@ export function render(root) {
     </div>`;
 
   bind(root);
+  bindChecks(root);
   root.querySelector('[data-act=prev]').onclick = () => { viewDate = addDays(date, -1); render(root); };
   root.querySelector('[data-act=next]').onclick = () => { viewDate = addDays(date, 1); render(root); };
   root.querySelector('[data-act=date]').onchange = (e) => { if (e.target.value) { viewDate = e.target.value; render(root); } };
