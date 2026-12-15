@@ -3,7 +3,7 @@ import { esc, roman, fmtDate, fmtShort, hasCoords, haversine, fmtDist, fmtDur, d
 import { openEditor } from '../editor.js';
 import { FIELDS } from '../schema.js';
 import { placeLinks, notesHTML, empty } from '../ui.js';
-import { walkRoute } from '../geo.js';
+import { routeDay, dayColor, transitLink } from '../routes.js';
 
 export function fmtHours(h) {
   if (!h) return '';
@@ -19,7 +19,7 @@ export function itemHTML(day, it, j, items, nowId) {
     const cached = it.walk && it.walk.from === prev.id ? it.walk : null;
     const m = cached ? cached.m : haversine(prev, it) * 1.3;
     const s = cached ? cached.s : m / 1.3;
-    walk = `<li class="walk">${fmtDur(s)} on foot, ${fmtDist(m)}${cached ? '' : ' (straight-line estimate)'}</li>`;
+    walk = `<li class="walk">${fmtDur(s)} on foot, ${fmtDist(m)}${cached ? '' : ' (straight-line estimate)'}${s > 40 * 60 ? ` · <a href="${transitLink(prev, it)}" target="_blank" rel="noopener">long walk, transit?</a>` : ''}</li>`;
   }
   const tag = it.kind && it.kind !== 'sight' && it.kind !== 'other' ? `<span class="tag">${esc(it.kind)}</span>` : '';
   const hours = it.hours ? `<span class="muted small hours">${fmtHours(it.hours)}</span>` : '';
@@ -50,7 +50,7 @@ export function dayHTML(d, i, opts = {}) {
   const dateLabel = d.date ? fmtDate(d.date) : 'Undated';
   return `<section class="day" data-day="${d.id}">
     <div class="day-head">
-      <div class="day-num">${opts.numeral === false ? '' : roman(i + 1)}</div>
+      <div class="day-num">${opts.numeral === false ? '' : roman(i + 1)}<span class="swatch" style="background:${dayColor(i)}"></span></div>
       <div><span class="day-date">${dateLabel}</span>${d.city ? ` <span class="day-city">${esc(d.city)}</span>` : ''}${d.title ? `<div class="ital">${esc(d.title)}</div>` : ''}</div>
       <div class="right toolbar small">
         <button data-act="add-item">Add</button>
@@ -144,8 +144,7 @@ async function refineWalk(day, btn) {
   if (items.length < 2) return;
   btn.textContent = 'Asking the router…';
   try {
-    const r = await walkRoute(items);
-    for (let i = 1; i < items.length; i++) items[i].walk = { from: items[i - 1].id, ...r.legs[i - 1] };
+    await routeDay(day);
     save();
   } catch (err) {
     btn.textContent = 'Router unavailable';
