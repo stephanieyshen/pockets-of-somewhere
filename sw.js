@@ -1,11 +1,11 @@
-const VERSION = 'pockets-v4';
+const VERSION = 'pockets-v6';
 const TILES = 'pockets-tiles';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './favicon.svg', './icon-192.png', './icon-512.png',
   './css/style.css', './vendor/leaflet.css', './vendor/leaflet.js', './vendor/xlsx.full.min.js', './vendor/lz-string.min.js',
   './vendor/images/marker-icon.png', './vendor/images/marker-icon-2x.png', './vendor/images/marker-shadow.png', './vendor/images/layers.png', './vendor/images/layers-2x.png',
-  './js/app.js', './js/store.js', './js/util.js', './js/idb.js', './js/geo.js', './js/schema.js', './js/editor.js', './js/ui.js', './js/importer.js', './js/locate.js', './js/xlsximg.js', './js/gmaps.js',
-  './js/views/today.js', './js/views/itinerary.js', './js/views/mapview.js', './js/views/places.js', './js/views/tickets.js', './js/views/mood.js', './js/views/importview.js', './js/views/tripview.js', './js/views/checklist.js',
+  './js/app.js', './js/store.js', './js/util.js', './js/idb.js', './js/geo.js', './js/schema.js', './js/editor.js', './js/ui.js', './js/importer.js', './js/locate.js', './js/xlsximg.js', './js/gmaps.js', './js/ai.js', './js/aiimport.js', './js/routes.js', './js/advice.js',
+  './js/views/today.js', './js/views/itinerary.js', './js/views/mapview.js', './js/views/places.js', './js/views/tickets.js', './js/views/mood.js', './js/views/importview.js', './js/views/tripview.js', './js/views/checklist.js', './js/views/suggest.js',
 ];
 
 self.addEventListener('install', (e) => {

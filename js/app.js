@@ -9,9 +9,10 @@ import * as mood from './views/mood.js';
 import * as importview from './views/importview.js';
 import * as tripview from './views/tripview.js';
 import * as checklist from './views/checklist.js';
+import * as suggest from './views/suggest.js';
 
-const routes = { today, itinerary, map: mapview, food, spots, tickets, mood, checklist, import: importview, trip: tripview };
-const NAV = [['today', 'Today'], ['itinerary', 'Itinerary'], ['map', 'Map'], ['food', 'Food'], ['spots', 'Spots'], ['tickets', 'Tickets'], ['mood', 'Moodboard'], ['checklist', 'Checklist'], ['import', 'Import'], ['trip', 'Trip']];
+const routes = { today, itinerary, map: mapview, food, spots, tickets, mood, checklist, suggest, import: importview, trip: tripview };
+const NAV = [['today', 'Today'], ['itinerary', 'Itinerary'], ['map', 'Map'], ['food', 'Food'], ['spots', 'Spots'], ['tickets', 'Tickets'], ['mood', 'Moodboard'], ['checklist', 'Checklist'], ['suggest', 'Suggestions'], ['import', 'Import'], ['trip', 'Trip']];
 
 const nav = document.getElementById('nav');
 const view = document.getElementById('view');
