@@ -260,19 +260,19 @@ function sheetGrid(ws) {
 export async function readWorkbook(fileOrText, isText = false) {
   const buf = isText ? null : await fileOrText.arrayBuffer();
   const wb = isText ? XLSX.read(fileOrText, { type: 'string', cellDates: true }) : XLSX.read(buf, { type: 'array', cellDates: true });
-  const sheets = [], rawGrids = {};
+  const sheets = [], rawGrids = {}, rawLinks = {};
   wb.SheetNames.forEach((name, idx) => {
     const ws = wb.Sheets[name];
     if (!ws || !ws['!ref']) return;
     if (wb.Workbook && wb.Workbook.Sheets && wb.Workbook.Sheets[idx] && wb.Workbook.Sheets[idx].Hidden) return;
     const { grid, links } = sheetGrid(ws);
-    rawGrids[name] = grid;
+    rawGrids[name] = grid; rawLinks[name] = links;
     const parsed = splitHeader(grid, links);
     if (!parsed) return;
     const type = guessType(name, parsed.headers, parsed.rows);
     sheets.push({ name, ...parsed, type, mapping: guessMapping(type, parsed.headers, parsed.rows) });
   });
-  return { sheets, rawGrids, buf };
+  return { sheets, rawGrids, rawLinks, buf };
 }
 
 function splitHeader(grid, links) {
@@ -594,7 +594,7 @@ export function mergeInto(converted) {
       it.seq = seq++; day.items.push(it); counts.items++;
       // a meal or market on the plan is also a food spot
       if (it.kind === 'food') {
-        const name = cleanTitle(it.title);
+        const name = it.place ? it.place.replace(/,\s*[^,]+$/, '').trim() : cleanTitle(it.title);
         if (name && !/^(breakfast|lunch|dinner|brunch|snack|coffee|drinks?)$/i.test(name) && !trip.food.some((f) => f.name.toLowerCase() === name.toLowerCase())) {
           trip.food.push({ id: uid(), name, city: day.city || '', cuisine: '', address: it.address || '', link: it.link || '', must: false, tried: false, notes: it.notes || '' });
           counts.food++;

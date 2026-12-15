@@ -7,7 +7,7 @@ export function targets() {
   for (const h of trip.hotels) if (!hasCoords(h)) out.push({ o: h, info: h, q: queryFor(h) });
   for (const f of trip.food) if (!hasCoords(f)) out.push({ o: f, info: f, q: queryFor(f) });
   for (const s of trip.spots) if (!hasCoords(s)) out.push({ o: s, info: s, q: queryFor(s) });
-  for (const d of trip.days) for (const it of d.items) if (!hasCoords(it) && it.kind !== 'transit' && !/^(drop off|check.?in|check.?out|buy ticket|may need|free time|rest)/i.test(it.title)) { const info = { name: cleanTitle(it.title), address: it.address, city: d.city }; out.push({ o: it, info, q: queryFor(info) }); }
+  for (const d of trip.days) for (const it of d.items) if (!hasCoords(it) && it.kind !== 'transit' && !('place' in it && !it.place) && !/^(drop off|check.?in|check.?out|buy ticket|may need|free time|rest)/i.test(it.title)) { const info = it.place ? { name: it.place, address: it.address, city: '' } : { name: cleanTitle(it.title), address: it.address, city: d.city }; out.push({ o: it, info, q: queryFor(info) }); }
   for (const c of cities()) if (!trip.cityCoords[c]) out.push({ o: null, city: c, info: { name: c }, q: c });
   return out.filter((t) => t.q);
 }

@@ -16,8 +16,15 @@ export function render(root) {
       <div class="field half"><label for="t-start">First day</label><input id="t-start" type="date" name="start" value="${esc(trip.start)}"></div>
       <div class="field half"><label for="t-end">Last day</label><input id="t-end" type="date" name="end" value="${esc(trip.end)}"></div>
       <div class="field"><label for="t-notes">Notes shown on Today (addresses, numbers, wifi, phrases, anything you keep looking up)</label><textarea id="t-notes" name="notes" rows="5">${esc(trip.notes)}</textarea></div>
-      <div class="field"><label for="t-gmaps">Google Maps API key (optional)</label><input id="t-gmaps" name="gmapsKey" value="${esc(trip.gmapsKey || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…"></div>
+      <div class="field half"><label for="t-gmaps">Google Maps API key (optional)</label><input id="t-gmaps" name="gmapsKey" value="${esc(trip.gmapsKey || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…"></div>
+      <div class="field half"><label for="t-ai">Claude API key (optional)</label><input id="t-ai" name="aiKey" value="${esc(trip.aiKey || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"></div>
     </form>
+    <details class="small muted gmaps-help"><summary>Setting up the Claude key</summary>
+      <ol>
+        <li>Create a key at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com, API keys</a> (a Claude Console account with credits; this is separate from a claude.ai subscription).</li>
+        <li>Paste it here. With it, Import can read a whole workbook in one go and clean it up, and the Suggestions page can review the itinerary. Calls go straight from this browser to Anthropic; nothing passes through a server of ours.</li>
+        <li>Reading a workbook costs roughly ten to fifty cents; a round of suggestions, which searches the web, up to a couple of dollars. The key is saved on this device and travels with the share link, like the Maps key.</li>
+      </ol></details>
     <details class="small muted gmaps-help"><summary>Setting up the Google Maps key</summary>
       <ol>
         <li>Open <a href="https://console.cloud.google.com/google/maps-apis/api-list" target="_blank" rel="noopener">Google Cloud Console, Maps APIs</a>, pick or create a project with billing on, and enable <b>Maps JavaScript API</b> and <b>Places API (New)</b>.</li>
@@ -49,7 +56,7 @@ export function render(root) {
     <p class="small muted" data-share></p>`;
 
   const form = root.querySelector('[data-form]');
-  form.addEventListener('change', () => { for (const k of ['name', 'start', 'end', 'notes', 'gmapsKey']) trip[k] = form.elements[k].value.trim(); save(); });
+  form.addEventListener('change', () => { for (const k of ['name', 'start', 'end', 'notes', 'gmapsKey', 'aiKey']) trip[k] = form.elements[k].value.trim(); save(); });
   form.addEventListener('submit', (e) => e.preventDefault());
 
   root.addEventListener('click', async (e) => {
