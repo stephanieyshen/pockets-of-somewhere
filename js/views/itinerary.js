@@ -73,6 +73,7 @@ export function render(root) {
   root.innerHTML = `<div class="section-head"><h2>Itinerary</h2><div class="toolbar">
       <button class="btn" data-act="add-day">Add a day</button>
       ${canFill ? `<button class="btn quiet" data-act="fill-days">Create every day, ${fmtShort(start)} to ${fmtShort(end)}</button>` : ''}
+      ${days.length ? '<button class="btn danger" data-act="clear-days">Clear all</button>' : ''}
     </div></div>
     ${days.length ? days.map((d, i) => dayHTML(d, i)).join('') : empty('No days yet. Add one, set the trip dates under <a href="#trip">Trip</a>, or <a href="#import">import a spreadsheet</a>.')}`;
   bind(root);
@@ -83,7 +84,7 @@ export function bind(root) {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
     const act = btn.dataset.act;
-    if (!['toggle', 'add-day', 'fill-days', 'edit-day', 'add-item', 'edit-item', 'walk', 'up', 'down', 'sort-time'].includes(act)) return;
+    if (!['toggle', 'add-day', 'fill-days', 'clear-days', 'edit-day', 'add-item', 'edit-item', 'walk', 'up', 'down', 'sort-time'].includes(act)) return;
     const dayEl = btn.closest('[data-day]');
     if (act === 'toggle' && !dayEl) return;
     const day = dayEl ? dayById(dayEl.dataset.day) : null;
@@ -94,6 +95,12 @@ export function bind(root) {
     if (act === 'fill-days') {
       const n = daysBetween(trip.start, trip.end);
       for (let i = 0; i <= n; i++) ensureDay(addDays(trip.start, i));
+      save(); return;
+    }
+    if (act === 'clear-days') {
+      const n = trip.days.reduce((k, d) => k + d.items.length, 0);
+      if (!confirm(`Remove all ${trip.days.length} days and their ${n} stops from the itinerary? Stays, tickets, food, spots and the checklist stay.`)) return;
+      trip.days = [];
       save(); return;
     }
     if (act === 'edit-day') return editDay(day);
