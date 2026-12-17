@@ -15,7 +15,7 @@ const routes = { today, itinerary, map: mapview, food, spots, tickets, mood, che
 const NAV = [['today', 'Today'], ['itinerary', 'Itinerary'], ['map', 'Map'], ['food', 'Food'], ['spots', 'Spots'], ['tickets', 'Tickets'], ['mood', 'Moodboard'], ['checklist', 'Checklist'], ['suggest', 'Suggestions'], ['import', 'Import'], ['trip', 'Trip']];
 
 const nav = document.getElementById('nav');
-const view = document.getElementById('view');
+let view = document.getElementById('view');
 const foot = document.getElementById('foot');
 const title = document.getElementById('trip-title');
 const dates = document.getElementById('trip-dates');
@@ -47,11 +47,17 @@ function renderFoot() {
   }
   foot.innerHTML = `<span>${esc(s)}</span><span>Saved on this device${navigator.onLine ? '' : ' · offline'}</span>`;
 }
+function freshView() {
+  // Views attach click handlers to the view element itself; a new element per render drops the old ones.
+  const next = view.cloneNode(false);
+  view.replaceWith(next);
+  view = next;
+  return view;
+}
 function render() {
   renderNav();
   renderHead();
-  view.innerHTML = '';
-  routes[current()].render(view);
+  routes[current()].render(freshView());
   renderFoot();
   window.scrollTo(0, 0);
 }
@@ -64,7 +70,7 @@ window.addEventListener('hashchange', () => {
 onChange(() => {
   renderHead();
   renderFoot();
-  if (current() !== 'map') { const y = window.scrollY; view.innerHTML = ''; routes[current()].render(view); window.scrollTo(0, y); }
+  if (current() !== 'map') { const y = window.scrollY; routes[current()].render(freshView()); window.scrollTo(0, y); }
 });
 window.addEventListener('online', renderFoot);
 window.addEventListener('offline', renderFoot);

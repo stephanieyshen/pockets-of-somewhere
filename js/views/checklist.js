@@ -39,6 +39,7 @@ export function render(root) {
   root.innerHTML = `<div class="section-head"><h2>Checklist <span class="muted small">${list.length ? `${done} of ${list.length} done` : ''}${countdown ? ` · ${countdown}` : ''}</span></h2>
     <div class="toolbar small">
       <button class="btn" data-act="add">Add</button>
+      ${list.length ? '<button class="btn danger" data-act="clear">Clear all</button>' : ''}
       ${unconfirmed ? `<button class="btn quiet" data-act="seed-bookings">Add ${unconfirmed} booking${unconfirmed === 1 ? '' : 's'} still to confirm</button>` : ''}
       ${list.some((c) => c.group === 'Packing') ? '' : '<button class="btn quiet" data-act="seed-packing">Add packing basics</button>'}
       ${list.some((c) => c.group === 'Before leaving') ? '' : '<button class="btn quiet" data-act="seed-before">Add before-leaving basics</button>'}
@@ -59,6 +60,11 @@ export function bind(root) {
     if (act === 'toggle' && c) { c.done = el.checked; c.doneAt = el.checked ? todayISO() : ''; save(); }
     else if (act === 'hide') { hideDone = el.checked; render(root); }
     else if (act === 'add') edit(null);
+    else if (act === 'clear') {
+      if (!trip.checklist.length || !confirm(`Remove all ${trip.checklist.length} checklist item${trip.checklist.length === 1 ? '' : 's'}? Nothing else is affected.`)) return;
+      trip.checklist = [];
+      save();
+    }
     else if (act === 'edit' && c) edit(c);
     else if (act === 'seed-packing') { for (const text of PACKING) trip.checklist.push({ id: uid(), text, group: 'Packing', due: '', done: false, notes: '' }); save(); }
     else if (act === 'seed-before') { const r = tripDates(); for (const text of BEFORE) trip.checklist.push({ id: uid(), text, group: 'Before leaving', due: r ? addDays(r.start, -1) : '', done: false, notes: '' }); save(); }
