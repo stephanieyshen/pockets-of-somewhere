@@ -24,6 +24,7 @@ export function render(root) {
       <button class="btn" data-act="add-url">Add image link</button>
       <label class="btn quiet">Upload photos<input type="file" accept="image/*" multiple hidden data-act="upload"></label>
       <button class="btn quiet" data-act="add-note">Add a note</button>
+      ${list.length ? '<button class="btn danger" data-act="clear">Clear all</button>' : ''}
     </div></div>
     ${list.length ? `<div class="mood">${list.map((m) => m.text
       ? `<figure data-id="${m.id}"><div class="note">${esc(m.text)}</div><figcaption><span></span><button data-act="edit">edit</button></figcaption></figure>`
@@ -45,6 +46,14 @@ export function render(root) {
     const act = btn.dataset.act;
     if (act === 'add-url') openEditor({ title: 'Add an image', fields: FIELDS.mood, onSave: (v) => { if (v.src) add('mood', v); } });
     if (act === 'add-note') openEditor({ title: 'Pin a note', fields: FIELDS.note, onSave: (v) => add('mood', v) });
+    if (act === 'clear') {
+      const n = trip.mood.length;
+      if (!n || !confirm(`Remove all ${n} moodboard item${n === 1 ? '' : 's'}? Uploaded photos are deleted from this device. Nothing else is affected.`)) return;
+      const items = trip.mood;
+      trip.mood = [];
+      save();
+      for (const x of items) if (x.blob) { delBlob(x.blob); if (urls.has(x.blob)) { URL.revokeObjectURL(urls.get(x.blob)); urls.delete(x.blob); } }
+    }
     if (act === 'edit' && m) {
       const fields = m.text ? FIELDS.note : (m.blob ? [FIELDS.mood[1]] : FIELDS.mood);
       openEditor({ title: 'Edit', fields, values: m, onSave: (v) => update('mood', m.id, v), onDelete: async () => { if (m.blob) { await delBlob(m.blob); urls.delete(m.blob); } remove('mood', m.id); } });
