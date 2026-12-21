@@ -75,4 +75,11 @@ export function walkSummary(day) {
   const s = legs.reduce((n, l) => n + l.s, 0);
   return `${fmtDur(s)} on foot${legs.every((l) => l.routed) ? '' : ' (estimate)'}`;
 }
-export function forgetRoutes() { cache = {}; persist(); }
+// True when any day has a fetched street route or leg times.
+export function hasRoutes() { return Object.keys(cache).length > 0 || trip.days.some((d) => d.items.some((it) => it.walk)); }
+// Drops every fetched street route and leg time; legs go back to straight-line estimates until fetched again.
+export function forgetRoutes() {
+  cache = {}; persist();
+  for (const d of trip.days) for (const it of d.items) it.walk = null;
+  save(true);
+}

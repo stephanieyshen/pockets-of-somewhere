@@ -1,7 +1,7 @@
 import { trip, save, add, sortedDays, dayById, nextSeq } from '../store.js';
 import { esc, roman, fmtShort, hasCoords, mapsLink, fmtDur, fmtDist, uid } from '../util.js';
 import { optimizeRoute, locate } from '../geo.js';
-import { dayColor, dayIndex, cachedRoute, legsOf, routeDay, routeAll, needsRoute, transitLink, stopsOf, totalWalk } from '../routes.js';
+import { dayColor, dayIndex, cachedRoute, legsOf, routeDay, routeAll, needsRoute, transitLink, stopsOf, totalWalk, hasRoutes, forgetRoutes } from '../routes.js';
 import * as gm from '../gmaps.js';
 import { openEditor } from '../editor.js';
 import { FIELDS } from '../schema.js';
@@ -109,6 +109,7 @@ export function render(root) {
       ${day && located >= 2 ? `<button class="btn quiet" data-act="route">${cachedRoute(day) ? 'Redo walking route' : 'Walking route'}</button>` : ''}
       ${day && located >= 3 ? '<button class="btn quiet" data-act="optimize">Optimise order</button>' : ''}
       ${!day && days.some(needsRoute) ? '<button class="btn quiet" data-act="route-all">Walking times for every day</button>' : ''}
+      ${hasRoutes() ? '<button class="btn danger" data-act="clear-routes">Clear all</button>' : ''}
       <span class="muted small" data-route-note></span>
       ${unlocatedNote(missing)}
     </div></div>
@@ -135,6 +136,8 @@ export function render(root) {
   if (ob) ob.onclick = () => optimize(sel, ob);
   const ab = root.querySelector('[data-act=route-all]');
   if (ab) ab.onclick = async () => { ab.disabled = true; const note = root.querySelector('[data-route-note]'); await routeAll((t) => { note.textContent = t; }); ab.remove(); draw(sel); };
+  const fb = root.querySelector('[data-act=clear-routes]');
+  if (fb) fb.onclick = () => { if (!confirm('Forget every fetched walking route and time? Stops stay where they are; lines go back to straight-line estimates until fetched again.')) return; forgetRoutes(); render(root); };
   root.querySelector('[data-act=search]').onsubmit = (e) => { e.preventDefault(); searchPlace(root, day); };
 }
 
