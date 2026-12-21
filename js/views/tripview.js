@@ -15,7 +15,7 @@ export function render(root) {
       <div class="field"><label for="t-name">Name</label><input id="t-name" name="name" value="${esc(trip.name)}" placeholder="e.g. Japan in spring"></div>
       <div class="field half"><label for="t-start">First day</label><input id="t-start" type="date" name="start" value="${esc(trip.start)}"></div>
       <div class="field half"><label for="t-end">Last day</label><input id="t-end" type="date" name="end" value="${esc(trip.end)}"></div>
-      <div class="field"><label for="t-notes">Notes shown on Today (addresses, numbers, wifi, phrases, anything you keep looking up)</label><textarea id="t-notes" name="notes" rows="5">${esc(trip.notes)}</textarea></div>
+      <div class="field"><label for="t-notes">Notes shown on Today (addresses, numbers, wifi, phrases, anything you keep looking up)</label><textarea id="t-notes" name="notes" rows="5">${esc(trip.notes)}</textarea>${trip.notes ? '<div><button type="button" class="btn danger" data-act="clear-notes">Clear all</button></div>' : ''}</div>
       <div class="field half"><label for="t-gmaps">Google Maps API key (optional)</label><input id="t-gmaps" name="gmapsKey" value="${esc(trip.gmapsKey || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…"></div>
       <div class="field half"><label for="t-ai">Claude API key (optional)</label><input id="t-ai" name="aiKey" value="${esc(trip.aiKey || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"></div>
     </form>
@@ -68,6 +68,11 @@ export function render(root) {
     if (act === 'add-hotel' || act === 'edit-hotel') {
       openEditor({ title: h ? 'Edit stay' : 'Add a stay', fields: FIELDS.hotel, values: h || { checkIn: trip.start, checkOut: trip.end }, locate: true,
         onSave: (v) => { if (h) update('hotels', h.id, v); else add('hotels', v); }, onDelete: h ? () => remove('hotels', h.id) : null });
+    }
+    if (act === 'clear-notes') {
+      if (!trip.notes || !confirm('Clear the trip notes? Nothing else is affected.')) return;
+      trip.notes = '';
+      save();
     }
     if (act === 'clear-hotels') {
       const n = trip.hotels.length;
