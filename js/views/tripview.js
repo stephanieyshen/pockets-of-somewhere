@@ -33,7 +33,7 @@ export function render(root) {
         <li>Bookmarking into your Google Maps account itself has no public API. Each pin's “Open in Google Maps” link lands on the exact place, where Save is one tap. The other way round works: export your saved lists with <a href="https://takeout.google.com/" target="_blank" rel="noopener">Google Takeout</a> (Maps, your places) and drop the CSV or Saved Places JSON on the Import page.</li>
       </ol></details>
 
-    <div class="section-head"><h2>Stays</h2><div class="toolbar"><button class="btn" data-act="add-hotel">Add a stay</button></div></div>
+    <div class="section-head"><h2>Stays</h2><div class="toolbar"><button class="btn" data-act="add-hotel">Add a stay</button>${hotels.length ? '<button class="btn danger" data-act="clear-hotels">Clear all</button>' : ''}</div></div>
     ${hotels.length ? `<ul class="rows">${hotels.map((h) => `<li class="row" data-id="${h.id}">
         <span class="name">${esc(h.name)}${h.city ? `<span class="muted"> · ${esc(h.city)}</span>` : ''}</span>
         <span class="actions"><button data-act="edit-hotel">edit</button></span>
@@ -68,6 +68,12 @@ export function render(root) {
     if (act === 'add-hotel' || act === 'edit-hotel') {
       openEditor({ title: h ? 'Edit stay' : 'Add a stay', fields: FIELDS.hotel, values: h || { checkIn: trip.start, checkOut: trip.end }, locate: true,
         onSave: (v) => { if (h) update('hotels', h.id, v); else add('hotels', v); }, onDelete: h ? () => remove('hotels', h.id) : null });
+    }
+    if (act === 'clear-hotels') {
+      const n = trip.hotels.length;
+      if (!n || !confirm(`Remove all ${n} stay${n === 1 ? '' : 's'}? Nothing else is affected.`)) return;
+      trip.hotels = [];
+      save();
     }
     if (act === 'share') {
       const url = shareURL();
