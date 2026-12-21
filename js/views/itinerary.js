@@ -55,6 +55,7 @@ export function dayHTML(d, i, opts = {}) {
       <div class="right toolbar small">
         <button data-act="add-item">Add</button>
         <button data-act="edit-day">Edit</button>
+        ${opts.clearItems && items.length ? '<button data-act="clear-items">Clear all</button>' : ''}
         ${items.filter((it) => it.time).length >= 2 ? '<button data-act="sort-time">Sort by time</button>' : ''}
         ${located.length >= 2 ? `<a href="${dirLink(located)}" target="_blank" rel="noopener">Route</a><button data-act="walk">Walking times</button>` : ''}
         ${located.length >= 3 ? `<a href="#map/${d.id}">Map, optimise</a>` : located.length ? `<a href="#map/${d.id}">Map</a>` : ''}
@@ -84,7 +85,7 @@ export function bind(root) {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
     const act = btn.dataset.act;
-    if (!['toggle', 'add-day', 'fill-days', 'clear-days', 'edit-day', 'add-item', 'edit-item', 'walk', 'up', 'down', 'sort-time'].includes(act)) return;
+    if (!['toggle', 'add-day', 'fill-days', 'clear-days', 'clear-items', 'edit-day', 'add-item', 'edit-item', 'walk', 'up', 'down', 'sort-time'].includes(act)) return;
     const dayEl = btn.closest('[data-day]');
     if (act === 'toggle' && !dayEl) return;
     const day = dayEl ? dayById(dayEl.dataset.day) : null;
@@ -101,6 +102,12 @@ export function bind(root) {
       const n = trip.days.reduce((k, d) => k + d.items.length, 0);
       if (!confirm(`Remove all ${trip.days.length} days and their ${n} stops from the itinerary? Stays, tickets, food, spots and the checklist stay.`)) return;
       trip.days = [];
+      save(); return;
+    }
+    if (act === 'clear-items') {
+      const n = day.items.length;
+      if (!n || !confirm(`Remove all ${n} stop${n === 1 ? '' : 's'} from ${day.date ? fmtDate(day.date) : 'this day'}? The day itself stays.`)) return;
+      day.items = [];
       save(); return;
     }
     if (act === 'edit-day') return editDay(day);
