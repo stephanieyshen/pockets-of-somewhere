@@ -55,7 +55,7 @@ export function dayHTML(d, i, opts = {}) {
       <div class="right toolbar small">
         <button data-act="add-item">Add</button>
         <button data-act="edit-day">Edit</button>
-        ${opts.clearItems && items.length ? '<button data-act="clear-items">Clear all</button>' : ''}
+        ${opts.clearItems && items.length ? '<button class="danger" data-act="clear-items">Clear all</button>' : ''}
         ${items.filter((it) => it.time).length >= 2 ? '<button data-act="sort-time">Sort by time</button>' : ''}
         ${located.length >= 2 ? `<a href="${dirLink(located)}" target="_blank" rel="noopener">Route</a><button data-act="walk">Walking times</button>` : ''}
         ${located.length >= 3 ? `<a href="#map/${d.id}">Map, optimise</a>` : located.length ? `<a href="#map/${d.id}">Map</a>` : ''}
