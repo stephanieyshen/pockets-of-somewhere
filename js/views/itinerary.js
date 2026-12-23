@@ -3,7 +3,7 @@ import { esc, roman, fmtDate, fmtShort, hasCoords, haversine, fmtDist, fmtDur, d
 import { openEditor } from '../editor.js';
 import { FIELDS } from '../schema.js';
 import { placeLinks, notesHTML, empty } from '../ui.js';
-import { routeDay, dayColor, transitLink } from '../routes.js';
+import { routeDay, dayColor, transitLink, pruneRoutes } from '../routes.js';
 
 export function fmtHours(h) {
   if (!h) return '';
@@ -102,6 +102,7 @@ export function bind(root) {
       const n = trip.days.reduce((k, d) => k + d.items.length, 0);
       if (!confirm(`Remove all ${trip.days.length} days and their ${n} stops from the itinerary? Stays, tickets, food, spots and the checklist stay.`)) return;
       trip.days = [];
+      pruneRoutes();
       save(); return;
     }
     if (act === 'clear-items') {

@@ -12,6 +12,13 @@ const KEY = 'pos.routes.v1';
 let cache = {};
 try { cache = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { cache = {}; }
 function persist() { try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch {} }
+// Drops cached routes for days that no longer exist (deleted, cleared or replaced by an import).
+export function pruneRoutes() {
+  let changed = false;
+  for (const id of Object.keys(cache)) if (!trip.days.some((d) => d.id === id)) { delete cache[id]; changed = true; }
+  if (changed) persist();
+}
+pruneRoutes();
 
 export function stopsOf(day) { return sortedItems(day).filter((it) => hasCoords(it) && it.kind !== 'transit'); }
 function sig(items) { return items.map((it) => `${it.id}:${it.lat.toFixed(5)},${it.lng.toFixed(5)}`).join('|'); }
