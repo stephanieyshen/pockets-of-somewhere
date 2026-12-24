@@ -39,7 +39,7 @@ export function render(root) {
   root.innerHTML = `<div class="section-head"><h2>Checklist <span class="muted small">${list.length ? `${done} of ${list.length} done` : ''}${countdown ? ` · ${countdown}` : ''}</span></h2>
     <div class="toolbar small">
       <button class="btn" data-act="add">Add</button>
-      ${list.length ? '<button class="btn danger" data-act="clear">Clear all</button>' : ''}
+      ${list.length ? '<button class="btn danger" data-act="clear" aria-label="Clear all checklist items">Clear all</button>' : ''}
       ${unconfirmed ? `<button class="btn quiet" data-act="seed-bookings">Add ${unconfirmed} booking${unconfirmed === 1 ? '' : 's'} still to confirm</button>` : ''}
       ${list.some((c) => c.group === 'Packing') ? '' : '<button class="btn quiet" data-act="seed-packing">Add packing basics</button>'}
       ${list.some((c) => c.group === 'Before leaving') ? '' : '<button class="btn quiet" data-act="seed-before">Add before-leaving basics</button>'}

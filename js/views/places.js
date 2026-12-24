@@ -52,7 +52,7 @@ function renderPlaces(root, coll) {
     <div class="toolbar small">
       ${cs.length ? `<select data-act="city" aria-label="city">${cityOptions(cs, city)}</select>` : ''}
       <button class="btn" data-act="add">Add</button>
-      ${all.length ? '<button class="btn danger" data-act="clear">Clear all</button>' : ''}
+      ${all.length ? `<button class="btn danger" data-act="clear" aria-label="Clear all ${cfg.title.toLowerCase()}">Clear all</button>` : ''}
       ${unlocatedNote(all.filter((o) => !hasCoords(o)).length)}
     </div></div>
     ${list.length ? groups.map(([c, items]) => `${groups.length > 1 || !city ? `<h3>${esc(c)}</h3>` : ''}<ul class="rows">${items.sort(sorter).map((o) => rowHTML(coll, o)).join('')}</ul>`).join('') : empty(`Nothing here yet. Add one, or <a href="#import">import a spreadsheet</a>.`)}

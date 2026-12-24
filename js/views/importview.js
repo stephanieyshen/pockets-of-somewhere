@@ -73,7 +73,7 @@ export function render(root) {
       <span class="muted small">or paste rows below (copied straight from a sheet)</span>
     </div>
     <textarea data-act="paste" class="paste" placeholder="Paste cells here, then press Read"></textarea>
-    <div class="toolbar"><button class="btn quiet" data-act="read-paste">Read pasted rows</button>${loaded ? '<button class="btn danger" data-act="clear">Clear all</button>' : ''}</div>
+    <div class="toolbar"><button class="btn quiet" data-act="read-paste">Read pasted rows</button>${loaded ? '<button class="btn danger" data-act="clear" aria-label="Clear the loaded workbook">Clear all</button>' : ''}</div>
     <p class="small" data-status>${status}</p>
     ${lastRead && !aiResult ? (canAI
       ? `<div class="toolbar"><button class="btn" data-act="ai-read" ${aiBusy ? 'disabled' : ''}>${aiBusy ? 'Reading…' : 'Read everything with Claude'}</button><span class="muted small" data-ai-note>${esc(aiNote)}</span></div>`

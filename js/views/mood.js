@@ -24,7 +24,7 @@ export function render(root) {
       <button class="btn" data-act="add-url">Add image link</button>
       <label class="btn quiet">Upload photos<input type="file" accept="image/*" multiple hidden data-act="upload"></label>
       <button class="btn quiet" data-act="add-note">Add a note</button>
-      ${list.length ? '<button class="btn danger" data-act="clear">Clear all</button>' : ''}
+      ${list.length ? '<button class="btn danger" data-act="clear" aria-label="Clear the whole moodboard">Clear all</button>' : ''}
     </div></div>
     ${list.length ? `<div class="mood">${list.map((m) => m.text
       ? `<figure data-id="${m.id}"><div class="note">${esc(m.text)}</div><figcaption><span></span><button data-act="edit">edit</button></figcaption></figure>`

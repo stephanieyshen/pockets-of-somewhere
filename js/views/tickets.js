@@ -24,7 +24,7 @@ export function render(root) {
   const next = list.find((t) => t.date && (t.date > today || (t.date === today && (t.depart || '23:59') >= new Date().toTimeString().slice(0, 5))));
   const byDate = [];
   for (const t of list) { const last = byDate[byDate.length - 1]; if (last && last.date === t.date) last.items.push(t); else byDate.push({ date: t.date, items: [t] }); }
-  root.innerHTML = `<div class="section-head"><h2>Tickets</h2><div class="toolbar"><button class="btn" data-act="add">Add</button>${list.length ? '<button class="btn danger" data-act="clear">Clear all</button>' : ''}</div></div>
+  root.innerHTML = `<div class="section-head"><h2>Tickets</h2><div class="toolbar"><button class="btn" data-act="add">Add</button>${list.length ? '<button class="btn danger" data-act="clear" aria-label="Clear all tickets">Clear all</button>' : ''}</div></div>
     ${list.length ? byDate.map((g) => `<h3>${g.date ? `${esc(fmtDate(g.date))} <span class="muted small ital">${esc(relDays(g.date))}</span>` : 'Undated'}</h3><ul class="rows">${g.items.map((t) => ticketHTML(t, t === next)).join('')}</ul>`).join('') : empty('No tickets yet. Add trains, flights, buses and ferries, or <a href="#import">import a spreadsheet</a>.')}`;
   root.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-act]');

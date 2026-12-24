@@ -40,7 +40,7 @@ export function render(root) {
   const hidden = a ? a.suggestions.filter((s) => s.state) : [];
   root.innerHTML = `<div class="section-head"><h2>Suggestions</h2><div class="toolbar">
       ${can && hasPlan ? `<button class="btn" data-act="ask" ${busy ? 'disabled' : ''}>${busy ? 'Reviewing…' : a ? 'Review again' : 'Review the itinerary'}</button>` : ''}
-      ${a && !busy ? '<button class="btn danger" data-act="clear">Clear all</button>' : ''}
+      ${a && !busy ? '<button class="btn danger" data-act="clear" aria-label="Clear the review">Clear all</button>' : ''}
     </div></div>
     <p>Claude reads the whole plan, with the map coordinates and walking times, and searches the web for the real dates: which stops belong on the same day, what is closed or needs booking, where the pace is off, and which well-loved places nearby are missing. Each suggestion can be applied, ticked off or dismissed.${can ? ' A review costs up to a couple of dollars in API credit.' : ''}</p>
     ${!can ? '<p class="small muted">Add a Claude API key under <a href="#trip">Trip</a> to use this page.</p>' : !hasPlan ? '<p class="small muted">Nothing to review yet. <a href="#import">Import</a> or <a href="#itinerary">write</a> an itinerary first.</p>' : ''}

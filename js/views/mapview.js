@@ -109,7 +109,7 @@ export function render(root) {
       ${day && located >= 2 ? `<button class="btn quiet" data-act="route">${cachedRoute(day) ? 'Redo walking route' : 'Walking route'}</button>` : ''}
       ${day && located >= 3 ? '<button class="btn quiet" data-act="optimize">Optimise order</button>' : ''}
       ${!day && days.some(needsRoute) ? '<button class="btn quiet" data-act="route-all">Walking times for every day</button>' : ''}
-      ${hasRoutes() ? '<button class="btn danger" data-act="clear-routes">Clear all</button>' : ''}
+      ${hasRoutes() ? '<button class="btn danger" data-act="clear-routes" aria-label="Clear all fetched walking routes">Clear all</button>' : ''}
       <span class="muted small" data-route-note></span>
       ${unlocatedNote(missing)}
     </div></div>

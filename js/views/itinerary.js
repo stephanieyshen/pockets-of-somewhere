@@ -55,7 +55,7 @@ export function dayHTML(d, i, opts = {}) {
       <div class="right toolbar small">
         <button data-act="add-item">Add</button>
         <button data-act="edit-day">Edit</button>
-        ${opts.clearItems && items.length ? '<button class="danger" data-act="clear-items">Clear all</button>' : ''}
+        ${opts.clearItems && items.length ? '<button class="danger" data-act="clear-items" aria-label="Clear the stops of this day">Clear all</button>' : ''}
         ${items.filter((it) => it.time).length >= 2 ? '<button data-act="sort-time">Sort by time</button>' : ''}
         ${located.length >= 2 ? `<a href="${dirLink(located)}" target="_blank" rel="noopener">Route</a><button data-act="walk">Walking times</button>` : ''}
         ${located.length >= 3 ? `<a href="#map/${d.id}">Map, optimise</a>` : located.length ? `<a href="#map/${d.id}">Map</a>` : ''}
@@ -74,7 +74,7 @@ export function render(root) {
   root.innerHTML = `<div class="section-head"><h2>Itinerary</h2><div class="toolbar">
       <button class="btn" data-act="add-day">Add a day</button>
       ${canFill ? `<button class="btn quiet" data-act="fill-days">Create every day, ${fmtShort(start)} to ${fmtShort(end)}</button>` : ''}
-      ${days.length ? '<button class="btn danger" data-act="clear-days">Clear all</button>' : ''}
+      ${days.length ? '<button class="btn danger" data-act="clear-days" aria-label="Clear the whole itinerary">Clear all</button>' : ''}
     </div></div>
     ${days.length ? days.map((d, i) => dayHTML(d, i)).join('') : empty('No days yet. Add one, set the trip dates under <a href="#trip">Trip</a>, or <a href="#import">import a spreadsheet</a>.')}`;
   bind(root);
