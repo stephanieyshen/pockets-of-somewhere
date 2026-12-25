@@ -65,6 +65,7 @@ function previewHTML(r) {
 export function render(root) {
   const pending = targets().length;
   const canAI = ai.enabled();
+  const loaded = sheets.length || images.length || aiResult || lastRead || status;
   root.innerHTML = `<div class="section-head"><h2>Import</h2></div>
     <p>Drop in the spreadsheet you have been planning in. ${canAI ? 'Claude reads the whole workbook, tidies names and notes, and sorts everything into days, stays, tickets, food, spots and a checklist for you to check before it goes in.' : 'Each sheet is read separately: what it holds and which column is which are guessed, and you can correct both before importing.'} Excel, Numbers exported to Excel, Google Sheets downloaded as .xlsx, and CSV all work.</p>
     <div class="import-controls">
@@ -72,7 +73,7 @@ export function render(root) {
       <span class="muted small">or paste rows below (copied straight from a sheet)</span>
     </div>
     <textarea data-act="paste" class="paste" placeholder="Paste cells here, then press Read"></textarea>
-    <div class="toolbar"><button class="btn quiet" data-act="read-paste">Read pasted rows</button></div>
+    <div class="toolbar"><button class="btn quiet" data-act="read-paste">Read pasted rows</button>${loaded ? '<button class="btn danger" data-act="clear">Clear all</button>' : ''}</div>
     <p class="small" data-status>${status}</p>
     ${lastRead && !aiResult ? (canAI
       ? `<div class="toolbar"><button class="btn" data-act="ai-read" ${aiBusy ? 'disabled' : ''}>${aiBusy ? 'Reading…' : 'Read everything with Claude'}</button><span class="muted small" data-ai-note>${esc(aiNote)}</span></div>`
@@ -130,6 +131,12 @@ export function render(root) {
     catch (err) { setStatus(`Could not read that: ${err.message}`); }
   };
 
+  const clearBtn = root.querySelector('[data-act=clear]');
+  if (clearBtn) clearBtn.onclick = () => {
+    if (aiBusy || !confirm('Clear the loaded workbook, its pictures and what Claude read from this page? Nothing already imported into the trip is affected.')) return;
+    sheets = []; images = []; imagesDone = false; status = ''; fileName = ''; lastRead = null; aiResult = null; aiNote = '';
+    render(root);
+  };
   const aiBtn = root.querySelector('[data-act=ai-read]');
   if (aiBtn) aiBtn.onclick = async () => {
     aiBusy = true; aiBtn.disabled = true; aiBtn.textContent = 'Reading…';
