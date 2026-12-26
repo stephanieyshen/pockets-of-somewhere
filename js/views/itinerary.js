@@ -100,7 +100,7 @@ export function bind(root) {
     }
     if (act === 'clear-days') {
       const n = trip.days.reduce((k, d) => k + d.items.length, 0);
-      if (!confirm(`Remove all ${trip.days.length} days and their ${n} stops from the itinerary? Stays, tickets, food, spots and the checklist stay.`)) return;
+      if (!confirm(`Remove all ${trip.days.length} day${trip.days.length === 1 ? '' : 's'} and ${n === 1 ? 'the 1 stop' : `their ${n} stops`} from the itinerary? Stays, tickets, food, spots and the checklist stay.`)) return;
       trip.days = [];
       pruneRoutes();
       save(); return;

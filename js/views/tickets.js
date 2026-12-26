@@ -33,7 +33,7 @@ export function render(root) {
     const t = row ? trip.tickets.find((x) => x.id === row.dataset.id) : null;
     if (btn.dataset.act === 'add') edit(null);
     if (btn.dataset.act === 'clear') {
-      if (!confirm(`Remove all ${trip.tickets.length} tickets? Nothing else is affected.`)) return;
+      if (!confirm(`Remove all ${trip.tickets.length} ticket${trip.tickets.length === 1 ? '' : 's'}? Nothing else is affected.`)) return;
       trip.tickets = [];
       save(); return;
     }
