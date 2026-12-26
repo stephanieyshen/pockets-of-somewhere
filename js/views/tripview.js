@@ -4,6 +4,13 @@ import { openEditor } from '../editor.js';
 import { FIELDS } from '../schema.js';
 import { locateAll, targets } from '../locate.js';
 import { placeLinks, notesHTML, empty } from '../ui.js';
+import { delBlob } from '../idb.js';
+
+// Uploaded moodboard photos live in IndexedDB on this device; drop the ones the incoming trip does not reference.
+function dropPhotos(next) {
+  const keep = new Set((next.mood || []).map((m) => m.blob).filter(Boolean));
+  for (const m of trip.mood) if (m.blob && !keep.has(m.blob)) delBlob(m.blob);
+}
 
 export function render(root) {
   const hotels = [...trip.hotels].sort((a, b) => (a.checkIn || '').localeCompare(b.checkIn || ''));
@@ -87,13 +94,13 @@ export function render(root) {
       catch { out.innerHTML = `Copy this: <input value="${esc(url)}" readonly style="width:100%">`; }
     }
     if (act === 'export') download(`${(trip.name || 'trip').replace(/[^\w-]+/g, '-')}-${todayISO()}.json`, exportJSON());
-    if (act === 'clear') { if (confirm('Erase this trip from this device? Download a backup first if you want to keep it.')) replace(blankTrip()); }
+    if (act === 'clear') { if (confirm('Erase this trip from this device, including uploaded photos? Download a backup first if you want to keep it.')) { dropPhotos({}); replace(blankTrip()); } }
     if (act === 'locate-all') locateAll(root.querySelector('[data-progress]'), btn);
   });
   root.querySelector('[data-act=restore]').onchange = async (e) => {
     const f = e.target.files[0];
     if (!f) return;
-    try { const t = JSON.parse(await f.text()); if (confirm('Replace the current trip with this backup?')) replace(t); }
+    try { const t = JSON.parse(await f.text()); if (confirm('Replace the current trip with this backup?')) { dropPhotos(t); replace(t); } }
     catch { alert('That file is not a trip backup.'); }
   };
 }
