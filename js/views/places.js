@@ -42,6 +42,7 @@ function renderPlaces(root, coll) {
   const cfg = CFG[coll];
   const all = trip[coll];
   const cs = cities();
+  if (filter[coll] && !cs.includes(filter[coll])) filter[coll] = '';   // the filtered city is gone, show everything
   const city = filter[coll];
   const list = all.filter((o) => !city || (o.city || '').trim() === city);
   const sorter = (a, b) => ((a[cfg.doneKey] ? 1 : 0) - (b[cfg.doneKey] ? 1 : 0)) || ((b[cfg.flagKey] ? 1 : 0) - (a[cfg.flagKey] ? 1 : 0)) || (b.rating || 0) - (a.rating || 0) || (a.name || '').localeCompare(b.name || '');
