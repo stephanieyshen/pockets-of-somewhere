@@ -17,7 +17,7 @@ Single-trip travel planner. Static site, no build step, no backend. Data stays i
 ## Data
 - Everything is in `localStorage` under `pos.trip.v1`; uploaded moodboard photos are in IndexedDB.
 - No sync. To move the trip to the phone: Trip, "Copy link for another device", send it to yourself, open it there. The whole trip is compressed into the URL hash (lz-string). Repeat after big edits. Uploaded photos do not travel.
-- Backup is a JSON download; restore replaces the trip.
+- Backup is a JSON download; restore replaces the trip after a confirmation that names the backup and its day count. A JSON file without trip fields is refused and the current trip is left alone.
 
 ## Offline
 - A service worker caches the app shell (network first, cache fallback) and map tiles already viewed (cache first). Geocoding, routing and weather need a connection.

@@ -100,7 +100,13 @@ export function render(root) {
   root.querySelector('[data-act=restore]').onchange = async (e) => {
     const f = e.target.files[0];
     if (!f) return;
-    try { const t = JSON.parse(await f.text()); if (confirm('Replace the current trip with this backup?')) { dropPhotos(t); replace(t); } }
-    catch { alert('That file is not a trip backup.'); }
+    try {
+      const t = JSON.parse(await f.text());
+      // Any valid JSON used to pass and replace the trip with a blank one; only an object with trip fields counts as a backup.
+      if (!t || typeof t !== 'object' || Array.isArray(t) || !['days', 'hotels', 'food', 'spots', 'tickets', 'mood', 'checklist', 'name'].some((k) => k in t)) throw new Error('not a trip');
+      const days = Array.isArray(t.days) ? t.days.length : 0;
+      const what = `${t.name ? `"${t.name}"` : 'this backup'} (${days} day${days === 1 ? '' : 's'})`;
+      if (confirm(`Replace the current trip with ${what}?`)) { dropPhotos(t); replace(t); }
+    } catch { alert('That file is not a trip backup.'); }
   };
 }
