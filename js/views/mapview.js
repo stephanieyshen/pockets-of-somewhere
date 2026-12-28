@@ -1,4 +1,4 @@
-import { trip, save, add, sortedDays, sortedItems, dayById, nextSeq, findDay, hotelOn } from '../store.js';
+import { trip, save, add, sortedDays, sortedItems, dayById, nextSeq, findDay } from '../store.js';
 import { esc, fmtShort, hasCoords, mapsLink, fmtDur, fmtDist, uid, todayISO } from '../util.js';
 import { optimizeRoute, locate } from '../geo.js';
 import { dayColor, cachedRoute, legsOf, routeDay, routeAll, needsRoute, transitLink, stopsOf, hasRoutes, forgetRoutes } from '../routes.js';
@@ -179,15 +179,32 @@ function invalidateWalks(o) {
 
 const sameCity = (o, city) => !city || !o.city || o.city.trim().toLowerCase() === city.trim().toLowerCase();
 
-// What the current view shows: the day's own stops, stay and same-city places, or everything.
+// The stays that belong to a day: every stay whose dates include it, so a day of checking out of one and into
+// another has both. A day outside every stay (a flight before the first check-in) gets the next stay to check in,
+// or the last one after the trip. Stays without dates show on days in their city.
+function staysOf(day) {
+  const date = day.date;
+  const dated = trip.hotels.filter((h) => h.checkIn || h.checkOut);
+  const undated = trip.hotels.filter((h) => !h.checkIn && !h.checkOut && day.city && h.city && sameCity(h, day.city));
+  if (!date) return trip.hotels.filter((h) => day.city && h.city && sameCity(h, day.city));
+  const from = (h) => h.checkIn || h.checkOut, to = (h) => h.checkOut || h.checkIn;
+  let on = dated.filter((h) => from(h) <= date && date <= to(h));
+  if (!on.length && !undated.length) {
+    const next = dated.filter((h) => from(h) > date).sort((a, b) => from(a).localeCompare(from(b)))[0];
+    const prev = dated.filter((h) => to(h) < date).sort((a, b) => to(b).localeCompare(to(a)))[0];
+    on = next || prev ? [next || prev] : [];
+  }
+  return [...on, ...undated];
+}
+
+// What the current view shows: the day's own stops, its stays and same-city places, or everything.
 function visible(sel) {
   const all = sortedDays();
   const day = dayById(sel);
-  const night = day ? hotelOn(day.date) : null;
   return {
     all, day,
     days: day ? [day] : all,
-    hotels: !show.hotels ? [] : trip.hotels.filter((h) => !day || h === night || sameCity(h, day.city) && !night),
+    hotels: !show.hotels ? [] : day ? staysOf(day) : trip.hotels,
     food: !show.food ? [] : trip.food.filter((f) => !day || sameCity(f, day.city)),
     spots: !show.spots ? [] : trip.spots.filter((x) => !day || sameCity(x, day.city)),
   };
