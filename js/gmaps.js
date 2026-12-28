@@ -50,3 +50,17 @@ export async function searchPlace(text, near) {
     name: p.displayName || '', address: p.formattedAddress || '', mapsUrl: p.googleMapsURI || '', rating: p.rating ?? null,
   };
 }
+
+// Details of a place whose icon was tapped on the Google map: name, address, rating, number of ratings and
+// the reviews Google returns for it (up to five).
+export async function placeDetails(id) {
+  await load();
+  const { Place } = await window.google.maps.importLibrary('places');
+  const p = new Place({ id, requestedLanguage: 'en' });
+  await p.fetchFields({ fields: ['displayName', 'formattedAddress', 'location', 'googleMapsURI', 'rating', 'userRatingCount', 'reviews'] });
+  return {
+    lat: p.location ? p.location.lat() : null, lng: p.location ? p.location.lng() : null,
+    name: p.displayName || '', address: p.formattedAddress || '', mapsUrl: p.googleMapsURI || '', rating: p.rating ?? null, count: p.userRatingCount ?? null,
+    reviews: (p.reviews || []).map((r) => ({ rating: r.rating ?? null, text: typeof r.text === 'string' ? r.text : (r.text && r.text.text) || '', author: (r.authorAttribution && r.authorAttribution.displayName) || '', when: r.relativePublishTimeDescription || '' })).filter((r) => r.text),
+  };
+}

@@ -265,6 +265,9 @@ p { margin: 12px 0; }
 .gmaps-help { margin: 4px 0; } .gmaps-help ol { padding-left: 20px; } .gmaps-help li { margin: 4px 0; }
 .map-popup .btn { margin: 8px 8px 0 0; }
 .map-popup .label { display: block; margin-bottom: 4px; }
+.map-popup .reviews { max-height: 180px; overflow-y: auto; margin: 8px 0 0; padding-top: 4px; border-top: 1px solid #e4ded4; }
+.map-popup .reviews p { margin: 8px 0; }
+.map-popup .reviews b { font-weight: 500; }
 .map-hint { font-size: 14px; line-height: 20px; color: var(--muted); margin: 12px 0 0; }
 .leaflet-container { font-family: var(--ui); font-size: 15px; line-height: 20px; background: var(--raised); }
 .leaflet-popup-content .label { text-transform: capitalize; }

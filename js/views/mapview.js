@@ -66,7 +66,7 @@ function leafletAdapter(el) {
 // ---- Google Maps adapter ----
 function googleAdapter(el) {
   const g = window.google.maps;
-  const map = new g.Map(el, { center: { lat: 20, lng: 0 }, zoom: 2, mapTypeControl: false, streetViewControl: false, fullscreenControl: true, clickableIcons: false, gestureHandling: 'greedy', backgroundColor: '#f3f1ec' });
+  const map = new g.Map(el, { center: { lat: 20, lng: 0 }, zoom: 2, mapTypeControl: false, streetViewControl: false, fullscreenControl: true, clickableIcons: true, gestureHandling: 'greedy', backgroundColor: '#f3f1ec' });
   let overlays = [], routes = [], info = null;
   const marks = new Map();
   const drop = (arr) => { for (const o of arr) o.setMap(null); arr.length = 0; };
@@ -95,7 +95,8 @@ function googleAdapter(el) {
       g.event.addListenerOnce(map, 'idle', () => { if (map.getZoom() > 16) map.setZoom(16); });
     },
     focus(id) { const m = marks.get(id); if (!m) return; map.panTo(m.getPosition()); if (map.getZoom() < 15) map.setZoom(15); g.event.trigger(m, 'click'); },
-    onClick(fn) { map.addListener('click', (e) => fn(e.latLng.lat(), e.latLng.lng())); },
+    // a tap on one of Google's own place icons carries its place id; Google's default card is replaced by ours
+    onClick(fn) { map.addListener('click', (e) => { if (e.placeId) e.stop(); fn(e.latLng.lat(), e.latLng.lng(), e.placeId || ''); }); },
     popup(lat, lng, el) { if (info) info.close(); info = new g.InfoWindow({ content: el, position: { lat, lng } }); info.open({ map }); return () => info.close(); },
     center() { const c = map.getCenter(); return { lat: c.lat(), lng: c.lng() }; },
     destroy() { drop(overlays); drop(routes); el.innerHTML = ''; },
@@ -140,7 +141,7 @@ export function render(root) {
   if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
   if (M) { try { M.destroy(); } catch {} M = null; }
   const el = root.querySelector("#map-canvas");
-  const start = (adapter) => { M = adapter; draw(sel); M.onClick((lat, lng) => dropPin(lat, lng, day)); autoRoute(sel); };
+  const start = (adapter) => { M = adapter; draw(sel); M.onClick((lat, lng, placeId) => (placeId ? showPlace(placeId, lat, lng, day) : dropPin(lat, lng, day))); autoRoute(sel); };
   if (useGoogle) {
     el.innerHTML = '<p class="muted" style="padding:1rem">Loading Google Maps…</p>';
     gm.load().then(() => { if (rootEl !== root || !document.body.contains(el)) return; el.innerHTML = ''; start(googleAdapter(el)); })
@@ -273,7 +274,7 @@ function list(v) {
 function addMenu(lat, lng, day, prefill = {}) {
   const el = document.createElement('div');
   el.className = 'map-popup';
-  el.innerHTML = `<span class="label">${prefill.name ? esc(prefill.name) : 'Add a pin here'}</span>${prefill.address ? `<div class="small muted">${esc(prefill.address)}</div>` : ''}<button class="btn quiet" data-k="spots">Spot</button><button class="btn quiet" data-k="food">Food</button>${day ? `<button class="btn quiet" data-k="item">Stop on ${day.date ? fmtShort(day.date) : 'this day'}</button>` : ''}${prefill.mapsUrl ? `<br><a class="small" href="${esc(prefill.mapsUrl)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}`;
+  el.innerHTML = `<span class="label">${prefill.name ? esc(prefill.name) : 'Add a pin here'}</span>${prefill.address ? `<div class="small muted">${esc(prefill.address)}</div>` : ''}${prefill.rating != null && prefill.count != null ? `<div class="small">Rated ${esc(prefill.rating)} by ${esc(Number(prefill.count).toLocaleString())} on Google</div>` : ''}${(prefill.reviews || []).length ? `<div class="reviews small">${prefill.reviews.map((r) => `<p><b>${r.rating != null ? `${esc(r.rating)}/5 · ` : ''}${esc(r.author)}${r.when ? `, ${esc(r.when)}` : ''}</b><br>${esc(r.text)}</p>`).join('')}</div>` : ''}<button class="btn quiet" data-k="spots">Spot</button><button class="btn quiet" data-k="food">Food</button>${day ? `<button class="btn quiet" data-k="item">Stop on ${day.date ? fmtShort(day.date) : 'this day'}</button>` : ''}${prefill.mapsUrl ? `<br><a class="small" href="${esc(prefill.mapsUrl)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}`;
   const close = M.popup(lat, lng, el);
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -289,6 +290,15 @@ function addMenu(lat, lng, day, prefill = {}) {
       openEditor({ title: k === 'food' ? 'New food spot' : 'New spot', fields: k === 'food' ? FIELDS.food : FIELDS.spot, values, locate: true, onSave: (v) => { add(k, v); draw(day ? day.id : 'all'); } });
     }
   });
+}
+// A Google place icon was tapped: its rating and reviews, with the same buttons as any other pin to add.
+async function showPlace(placeId, lat, lng, day) {
+  const adapter = M;
+  try {
+    const p = await gm.placeDetails(placeId);
+    if (M !== adapter) return;
+    addMenu(p.lat ?? lat, p.lng ?? lng, day, p);
+  } catch (e) { console.warn('google place', e); if (M === adapter) dropPin(lat, lng, day); }
 }
 function dropPin(lat, lng, day) { addMenu(+lat.toFixed(6), +lng.toFixed(6), day); }
 
