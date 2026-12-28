@@ -248,6 +248,12 @@ dialog::backdrop { background: rgba(40, 36, 30, .3); }
 .editor-actions { display: flex; gap: .6rem; align-items: center; margin-top: 1.2rem; }
 .trip-form { margin-bottom: 1rem; }
 
+nav a.last { margin-left: auto; }
+.tabs { display: flex; gap: .4rem; margin: 1rem 0 0; }
+.tabs a { border: 1px solid var(--rule); border-radius: 999px; padding: .2rem .9rem; color: var(--muted); }
+.tabs a.current { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.tabs .count { font-size: .8em; opacity: .7; margin-left: .2rem; }
+
 /* home: trip cards */
 body.at-home .navbar, body.at-home .trip-title, body.at-home .trip-dates { display: none; }
 .home-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin: 1.6rem 0 1.4rem; }

@@ -77,7 +77,7 @@ export function render(root) {
     <p class="small" data-status>${status}</p>
     ${lastRead && !aiResult ? (canAI
       ? `<div class="toolbar"><button class="btn" data-act="ai-read" ${aiBusy ? 'disabled' : ''}>${aiBusy ? 'Reading…' : 'Read everything with Claude'}</button><span class="muted small" data-ai-note>${esc(aiNote)}</span></div>`
-      : '<p class="small muted">Add a Claude API key under <a href="#trip">Trip</a> to have the whole workbook read and cleaned up in one go. Without it, import sheet by sheet below.</p>') : ''}
+      : '<p class="small muted">Add a Claude API key under <a href="#trip">Settings</a> to have the whole workbook read and cleaned up in one go. Without it, import sheet by sheet below.</p>') : ''}
     ${aiResult ? previewHTML(aiResult) : ''}
     <div class="toolbar small" data-after>
       ${pending ? `<button class="btn" data-act="locate">Locate ${pending} place${pending === 1 ? '' : 's'} on the map</button><span class="muted" data-progress></span>` : ''}

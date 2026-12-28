@@ -43,7 +43,7 @@ export function render(root) {
       ${a && !busy ? '<button class="btn danger" data-act="clear" aria-label="Clear the review">Clear all</button>' : ''}
     </div></div>
     <p>Claude reads the whole plan, with the map coordinates and walking times, and searches the web for the real dates: which stops belong on the same day, what is closed or needs booking, where the pace is off, and which well-loved places nearby are missing. Each suggestion can be applied, ticked off or dismissed.${can ? ' A review costs up to a couple of dollars in API credit.' : ''}</p>
-    ${!can ? '<p class="small muted">Add a Claude API key under <a href="#trip">Trip</a> to use this page.</p>' : !hasPlan ? '<p class="small muted">Nothing to review yet. <a href="#import">Import</a> or <a href="#itinerary">write</a> an itinerary first.</p>' : ''}
+    ${!can ? '<p class="small muted">Add a Claude API key under <a href="#trip">Settings</a> to use this page.</p>' : !hasPlan ? '<p class="small muted">Nothing to review yet. <a href="#import">Import</a> or <a href="#itinerary">write</a> an itinerary first.</p>' : ''}
     ${can && hasPlan ? `<div class="field"><label for="focus">Anything in particular? (optional)</label><input id="focus" data-focus value="${esc(a ? a.focus : '')}" placeholder="e.g. we care most about food; travelling with a toddler; want a slow last day"></div>` : ''}
     <p class="small" data-status>${esc(status)}</p>
     ${a ? `

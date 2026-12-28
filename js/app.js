@@ -13,7 +13,9 @@ import * as checklist from './views/checklist.js';
 import * as suggest from './views/suggest.js';
 
 const routes = { home, today, itinerary, map: mapview, food, spots, tickets, mood, checklist, suggest, import: importview, trip: tripview };
-const NAV = [['today', 'Today'], ['itinerary', 'Itinerary'], ['map', 'Map'], ['food', 'Food'], ['spots', 'Spots'], ['tickets', 'Tickets'], ['mood', 'Moodboard'], ['checklist', 'Checklist'], ['suggest', 'Suggestions'], ['import', 'Import'], ['trip', 'Trip']];
+// Seven sections plus Settings. Food and Spots share the Places entry; Import and Suggestions are reached from Settings.
+const NAV = [['today', 'Today'], ['itinerary', 'Itinerary'], ['map', 'Map'], ['food', 'Places'], ['tickets', 'Bookings'], ['checklist', 'Checklist'], ['mood', 'Moodboard'], ['trip', 'Settings']];
+const NAV_OF = { spots: 'food', import: 'trip', suggest: 'trip' };
 
 const nav = document.getElementById('nav');
 let view = document.getElementById('view');
@@ -27,8 +29,8 @@ function current() {
   return routes[name] ? name : 'today';
 }
 function renderNav() {
-  const c = current();
-  nav.innerHTML = NAV.map(([k, l]) => `<a href="#${k}" class="${k === c ? 'current' : ''}">${l}</a>`).join('');
+  const c = NAV_OF[current()] || current();
+  nav.innerHTML = NAV.map(([k, l]) => `<a href="#${k}" class="${k === c ? 'current' : ''}${k === 'trip' ? ' last' : ''}">${l}</a>`).join('');
   const cur = nav.querySelector('.current');
   if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
 }

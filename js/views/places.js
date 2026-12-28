@@ -49,7 +49,8 @@ function renderPlaces(root, coll) {
   const groups = city ? [[city, list]] : [...groupBy(list, (o) => (o.city || '').trim() || 'Anywhere').entries()].sort((a, b) => a[0].localeCompare(b[0]));
   const doneCount = all.filter((o) => o[cfg.doneKey]).length;
   const discoverCities = city ? [city] : cs;
-  root.innerHTML = `<div class="section-head"><h2>${cfg.title} <span class="muted small">${all.length ? `${doneCount} of ${all.length} ${cfg.doneLabel}` : ''}</span></h2>
+  root.innerHTML = `<div class="tabs">${Object.keys(CFG).map((k) => `<a href="#${k}" class="${k === coll ? 'current' : ''}">${CFG[k].title} <span class="count">${trip[k].length}</span></a>`).join('')}</div>
+    <div class="section-head"><h2>${cfg.title} <span class="muted small">${all.length ? `${doneCount} of ${all.length} ${cfg.doneLabel}` : ''}</span></h2>
     <div class="toolbar small">
       ${cs.length ? `<select data-act="city" aria-label="city">${cityOptions(cs, city)}</select>` : ''}
       <button class="btn" data-act="add">Add</button>

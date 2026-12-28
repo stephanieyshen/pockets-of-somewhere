@@ -56,7 +56,7 @@ export function render(root) {
           <div class="name">${esc(hotel.name)}</div>
           ${hotel.address ? `<div class="small">${esc(hotel.address)}</div>` : ''}
           <div class="small muted">${hotel.checkIn === date ? 'Check-in today' : hotel.checkOut === addDays(date, 1) ? 'Check-out tomorrow' : ''}${hotel.confirmation ? ` · <span class="conf">${esc(hotel.confirmation)}</span>` : ''}</div>
-          <div class="links small">${placeLinks(hotel)}</div>` : `<div class="muted ital small">No stay recorded. <a href="#trip">Add one</a>.</div>`}
+          <div class="links small">${placeLinks(hotel)}</div>` : `<div class="muted ital small">No stay recorded. <a href="#tickets">Add one</a>.</div>`}
         </div>
         <div class="block"><div class="label">Travel today</div>${tix.length ? tix.map((x) => `
           <div class="mini-ticket"><span class="label">${esc(x.mode)}</span> ${esc(x.from)} to ${esc(x.to)}<br><span class="small muted">${esc(x.depart || '')}${x.arrive ? ` – ${esc(x.arrive)}` : ''}${x.carrier || x.number ? ` · ${esc([x.carrier, x.number].filter(Boolean).join(' '))}` : ''}${x.seat ? ` · seat ${esc(x.seat)}` : ''}${x.confirmation ? ` · <span class="conf">${esc(x.confirmation)}</span>` : ''}</span></div>`).join('') : '<div class="muted ital small">None.</div>'}

@@ -76,7 +76,7 @@ export function render(root) {
       ${canFill ? `<button class="btn quiet" data-act="fill-days">Create every day, ${fmtShort(start)} to ${fmtShort(end)}</button>` : ''}
       ${days.length ? '<button class="btn danger" data-act="clear-days" aria-label="Clear the whole itinerary">Clear all</button>' : ''}
     </div></div>
-    ${days.length ? days.map((d, i) => dayHTML(d, i)).join('') : empty('No days yet. Add one, set the trip dates under <a href="#trip">Trip</a>, or <a href="#import">import a spreadsheet</a>.')}`;
+    ${days.length ? days.map((d, i) => dayHTML(d, i)).join('') : empty('No days yet. Add one, set the trip dates under <a href="#trip">Settings</a>, or <a href="#import">import a spreadsheet</a>.')}`;
   bind(root);
 }
 

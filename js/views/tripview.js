@@ -1,9 +1,6 @@
-import { trip, save, add, update, remove, cities, exportJSON, replace, shareURL, currentId, deleteTrip } from '../store.js';
-import { esc, fmtShort, hasCoords, download, todayISO } from '../util.js';
-import { openEditor } from '../editor.js';
-import { FIELDS } from '../schema.js';
+import { trip, save, cities, exportJSON, replace, shareURL, currentId, deleteTrip } from '../store.js';
+import { esc, download, todayISO } from '../util.js';
 import { locateAll, targets } from '../locate.js';
-import { placeLinks, notesHTML, empty } from '../ui.js';
 import { delBlob } from '../idb.js';
 
 // Uploaded moodboard photos live in IndexedDB on this device; drop the ones the incoming trip does not reference.
@@ -13,11 +10,10 @@ function dropPhotos(next) {
 }
 
 export function render(root) {
-  const hotels = [...trip.hotels].sort((a, b) => (a.checkIn || '').localeCompare(b.checkIn || ''));
   const cs = cities();
   const todo = targets();
   root.innerHTML = `
-    <div class="section-head"><h2>Trip</h2></div>
+    <div class="section-head"><h2>Settings</h2></div>
     <form class="trip-form fields" data-form>
       <div class="field"><label for="t-name">Name</label><input id="t-name" name="name" value="${esc(trip.name)}" placeholder="e.g. Japan in spring"></div>
       <div class="field half"><label for="t-start">First day</label><input id="t-start" type="date" name="start" value="${esc(trip.start)}"></div>
@@ -40,13 +36,11 @@ export function render(root) {
         <li>Bookmarking into your Google Maps account itself has no public API. Each pin's “Open in Google Maps” link lands on the exact place, where Save is one tap. The other way round works: export your saved lists with <a href="https://takeout.google.com/" target="_blank" rel="noopener">Google Takeout</a> (Maps, your places) and drop the CSV or Saved Places JSON on the Import page.</li>
       </ol></details>
 
-    <div class="section-head"><h2>Stays</h2><div class="toolbar"><button class="btn" data-act="add-hotel">Add a stay</button>${hotels.length ? '<button class="btn danger" data-act="clear-hotels" aria-label="Clear all stays">Clear all</button>' : ''}</div></div>
-    ${hotels.length ? `<ul class="rows">${hotels.map((h) => `<li class="row" data-id="${h.id}">
-        <span class="name">${esc(h.name)}${h.city ? `<span class="muted"> · ${esc(h.city)}</span>` : ''}</span>
-        <span class="actions"><button data-act="edit-hotel">edit</button></span>
-        <span class="meta">${h.checkIn ? `${fmtShort(h.checkIn)} to ${fmtShort(h.checkOut)}` : 'dates not set'}${h.address ? ` · ${esc(h.address)}` : ''}${h.confirmation ? ` · <span class="conf">${esc(h.confirmation)}</span>` : ''}${h.price ? ` · ${esc(h.price)}` : ''}</span>
-        <span class="links">${placeLinks(h)}</span>${h.notes ? notesHTML(h.notes) : ''}
-      </li>`).join('')}</ul>` : empty('No stays yet.')}
+    <div class="section-head"><h2>Tools</h2></div>
+    <ul class="rows compact">
+      <li class="row"><span class="name"><a href="#import">Import a spreadsheet</a></span><span class="meta">Reads an .xlsx or .csv plan into days, stays, tickets, food and spots.</span></li>
+      <li class="row"><span class="name"><a href="#suggest">Suggestions</a></span><span class="meta">Claude reviews the itinerary and proposes fixes and places. Needs the Claude key.</span></li>
+    </ul>
 
     <div class="section-head"><h2>Places on the map</h2><div class="toolbar"><button class="btn" data-act="locate-all" ${todo.length ? '' : 'disabled'}>${todo.length ? `Locate ${todo.length} place${todo.length === 1 ? '' : 's'}` : 'Everything is located'}</button><span class="muted small" data-progress></span></div></div>
     <p class="small muted">Looks each place up on OpenStreetMap by name and address, about one per second. Anything it cannot find can be fixed by editing the place and pressing Locate, or by typing coordinates.</p>
@@ -70,21 +64,9 @@ export function render(root) {
     const btn = e.target.closest('button[data-act]');
     if (!btn) return;
     const act = btn.dataset.act;
-    const row = btn.closest('[data-id]');
-    const h = row ? trip.hotels.find((x) => x.id === row.dataset.id) : null;
-    if (act === 'add-hotel' || act === 'edit-hotel') {
-      openEditor({ title: h ? 'Edit stay' : 'Add a stay', fields: FIELDS.hotel, values: h || { checkIn: trip.start, checkOut: trip.end }, locate: true,
-        onSave: (v) => { if (h) update('hotels', h.id, v); else add('hotels', v); }, onDelete: h ? () => remove('hotels', h.id) : null });
-    }
     if (act === 'clear-notes') {
       if (!trip.notes || !confirm('Clear the trip notes? Nothing else is affected.')) return;
       trip.notes = '';
-      save();
-    }
-    if (act === 'clear-hotels') {
-      const n = trip.hotels.length;
-      if (!n || !confirm(`Remove all ${n} stay${n === 1 ? '' : 's'}? Nothing else is affected.`)) return;
-      trip.hotels = [];
       save();
     }
     if (act === 'share') {
