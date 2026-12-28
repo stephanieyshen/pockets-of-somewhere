@@ -27,7 +27,7 @@ export function render(root) {
     ${list.length ? `<div class="mood">${list.map((m) => m.text
       ? `<figure data-id="${m.id}" data-act="edit" title="Edit"><div class="note">${esc(m.text)}</div></figure>`
       : `<figure data-id="${m.id}" data-act="edit" title="Edit"><img alt="${esc(m.caption || '')}" loading="lazy">${m.caption ? `<figcaption><span>${esc(m.caption)}</span></figcaption>` : ''}</figure>`).join('')}</div>`
-      : empty('Upload photos, or use the ⋯ menu to add an image by link or pin a line of text. Uploaded photos stay on this device only.')}`;
+      : empty('Upload photos, or use the menu beside the button to add an image by link or pin a note. Uploaded photos stay on this device only')}`;
 
   root.querySelectorAll('figure img').forEach(async (img) => {
     const m = trip.mood.find((x) => x.id === img.closest('figure').dataset.id);

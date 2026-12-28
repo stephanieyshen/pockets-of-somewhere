@@ -17,6 +17,15 @@ Travel planner for several trips. Static site, no build step, no backend. Data s
 - Import: reads .xlsx/.csv or pasted cells. With a Claude API key (Settings) the whole workbook is sent to Claude as text and comes back as a cleaned-up trip, shown for review before it replaces or extends the current one; places are then geocoded automatically. Without a key, each sheet gets a guessed type and column roles, both editable before importing. Types: itinerary with one row per day (wide), itinerary with one row per activity, hotels, tickets, food, spots, free text to notes, skip. Pictures embedded in the workbook can be added to the moodboard (captioned from the nearest label row). Pasting rows is under a disclosure. After either kind of import the places are geocoded automatically when online, and links to the itinerary and map appear. "Start again" drops the loaded workbook, its pictures and Claude's reading from the page; nothing already imported is affected.
 - Settings: name, dates, notes ("Clear all" under the notes empties them after a confirmation), API keys, links to Import and Suggestions, "Locate N places", share link, JSON backup and restore. "Delete this trip" removes the open trip and its uploaded photos and goes back to Home; restoring a backup replaces the open trip and deletes uploaded photos the backup does not use.
 
+## Design
+- Type: Inter for the whole interface (weights 400 and 500), Instrument Serif only for the three large titles (Home heading, trip name, page headings). Both are bundled in `vendor/fonts/` as woff2 (latin and latin-ext subsets, SIL Open Font Licence), so nothing loads from a font service. No italics, no uppercase labels; figures use tabular numerals.
+- Colour: one warm neutral ramp for background, cards, raised surfaces and three text roles; hairline borders; one teal accent for the current stop, the next ticket, a trip under way and the focus ring; red only for overdue and destructive actions. Full colour is kept for the map and the per-day colours, which repeat on the day chip, the day card number, the pins, the route line and the Home cover.
+- Home covers: the first moodboard image, otherwise the trip's route drawn from where each day happens (one dot per place in the day's colour, city labels up to six places), otherwise the trip's initial.
+- Spacing is on a 4px grid; controls are 36px high (44px on touch screens) with an 8px radius, cards 14 to 16px.
+- Icons are inline lucide outlines (ISC licence) at 16px with a 1.5 stroke, defined in `js/ui.js`.
+- Tokens are CSS custom properties at the top of `css/style.css`.
+- The rules applied (quiet chrome, one accent, sentence case, type scale, radii, motion limited to short colour and opacity transitions) follow unslop by Damir Sokolovsky (@heydamir), CC BY 4.0. Touch-target size and focus-ring checks follow the ui-ux-pro-max guidelines.
+
 ## Data
 - Each trip is a `localStorage` entry `pos.trip.<id>`; `pos.trips.v1` lists the ids, `pos.current` names the open trip. The single trip of earlier versions (`pos.trip.v1`) is moved into the list on first load. Uploaded moodboard photos are in IndexedDB.
 - No sync. To move a trip to the phone: Settings, "Copy link for another device", send it to yourself, open it there. The link adds the trip to that device, or replaces the trip of the same name after a confirmation. The whole trip is compressed into the URL hash (lz-string). Repeat after big edits. Uploaded photos do not travel.
@@ -35,7 +44,7 @@ Travel planner for several trips. Static site, no build step, no backend. Data s
 - Transport mode is guessed from the row's words (airport codes, flight-number patterns, "shinkansen", "ferry"); defaults to train.
 
 ## Files
-- `index.html`, `css/style.css`, `js/` (ES modules, no bundler), `vendor/` (Leaflet 1.9.4, SheetJS 0.20.3, lz-string 1.5.0), `sw.js`, `manifest.webmanifest`.
+- `index.html`, `css/style.css`, `js/` (ES modules, no bundler), `vendor/` (Leaflet 1.9.4, SheetJS 0.20.3, lz-string 1.5.0, fonts), `sw.js`, `manifest.webmanifest`.
 - Run locally with any static server, e.g. `python3 -m http.server`. The service worker only registers on https or localhost.
 
 ## Keys

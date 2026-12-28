@@ -2,7 +2,7 @@ import { trip, save, add, update, remove, cities, sortedDays, nextSeq } from '..
 import { esc, groupBy, hasCoords, fmtShort, uid } from '../util.js';
 import { openEditor } from '../editor.js';
 import { FIELDS } from '../schema.js';
-import { placeLinks, notesHTML, empty, cityOptions, unlocatedNote, menu } from '../ui.js';
+import { placeLinks, notesHTML, empty, cityOptions, unlocatedNote, menu, icon } from '../ui.js';
 
 const filter = { food: '', spots: '' };
 
@@ -26,8 +26,8 @@ const CFG = {
 function rowHTML(coll, o) {
   const cfg = CFG[coll];
   const done = o[cfg.doneKey];
-  const flag = cfg.flagKey && o[cfg.flagKey] ? '<span class="star">★</span> ' : '';
-  const meta = [o.cuisine, o.tags, o.rating != null && o.rating !== '' ? `${o.rating} ★` : '', o.address].filter(Boolean).map(esc).join(' · ');
+  const flag = cfg.flagKey && o[cfg.flagKey] ? `<span class="star">${icon('star', 'must try')}</span>` : '';
+  const meta = [o.cuisine, o.tags, o.rating != null && o.rating !== '' ? `rated ${o.rating}` : '', o.address].filter(Boolean).map(esc).join(' · ');
   const links = coll === 'spots' ? placeLinks(o, [['Google Maps', o.maps], ['Instagram', o.insta], ['TikTok', o.tiktok]]) : placeLinks(o);
   return `<li class="row${done ? ' done' : ''}" data-id="${o.id}">
     <span class="name"><input type="checkbox" class="check" data-act="toggle" ${done ? 'checked' : ''} aria-label="${cfg.doneLabel}"> ${flag}<span class="text" data-act="edit" title="Edit">${esc(o.name)}</span></span>
@@ -57,8 +57,8 @@ function renderPlaces(root, coll) {
       <button class="btn" data-act="add">Add ${coll === 'food' ? 'food' : 'a spot'}</button>
       ${menu([all.length ? `<button class="danger" data-act="clear">Clear all ${cfg.title.toLowerCase()}</button>` : ''])}
     </div></div>
-    ${list.length ? groups.map(([c, items]) => `${groups.length > 1 || !city ? `<h3>${esc(c)}</h3>` : ''}<ul class="rows">${items.sort(sorter).map((o) => rowHTML(coll, o)).join('')}</ul>`).join('') : empty('Nothing here yet.')}
-    ${discoverCities.length ? `<h3 class="city-head">Find more</h3><ul class="discover">${discoverCities.map((c) => `<li><span class="ital">${esc(c)}</span> ${cfg.discover(c).map(([l, u]) => `<a href="${u}" target="_blank" rel="noopener">${l}</a>`).join('')}</li>`).join('')}</ul>` : ''}`;
+    ${list.length ? groups.map(([c, items]) => `${groups.length > 1 || !city ? `<h3>${esc(c)}</h3>` : ''}<ul class="rows">${items.sort(sorter).map((o) => rowHTML(coll, o)).join('')}</ul>`).join('') : empty('Nothing here yet')}
+    ${discoverCities.length ? `<h3 class="city-head">Find more</h3><ul class="discover">${discoverCities.map((c) => `<li><span>${esc(c)}</span> ${cfg.discover(c).map(([l, u]) => `<a href="${u}" target="_blank" rel="noopener">${l}</a>`).join('')}</li>`).join('')}</ul>` : ''}`;
 
   const sel = root.querySelector('[data-act=city]');
   if (sel) sel.onchange = () => { filter[coll] = sel.value; renderPlaces(root, coll); };

@@ -7,7 +7,7 @@ import { notesHTML, empty, placeLinks, menu } from '../ui.js';
 function ticketHTML(t, isNext) {
   const line2 = [t.carrier, t.number].filter(Boolean).join(' ');
   return `<li class="ticket${isNext ? ' now' : ''}" data-id="${t.id}">
-    <span class="mode">${esc(t.mode || '')}${isNext ? '<br>next' : ''}</span>
+    <span class="mode">${esc(t.mode || '')}${isNext ? '<br>Next' : ''}</span>
     <span>
       <div class="route" data-act="edit" title="Edit">${esc(t.from)} <span class="arrow">→</span> ${esc(t.to)}</div>
       <div class="times">${esc(t.depart || '')}${t.arrive ? ` – ${esc(t.arrive)}` : ''}${line2 ? ` <span class="muted">· ${esc(line2)}</span>` : ''}${t.seat ? ` <span class="muted">· seat ${esc(t.seat)}</span>` : ''}</div>
@@ -29,9 +29,9 @@ export function render(root) {
         <span class="name"><span class="text" data-act="edit-hotel" title="Edit">${esc(h.name)}</span>${h.city ? `<span class="muted">&nbsp;· ${esc(h.city)}</span>` : ''}</span>
         <span class="meta">${h.checkIn ? `${fmtShort(h.checkIn)} to ${fmtShort(h.checkOut)}` : 'dates not set'}${h.address ? ` · ${esc(h.address)}` : ''}${h.confirmation ? ` · <span class="conf">${esc(h.confirmation)}</span>` : ''}${h.price ? ` · ${esc(h.price)}` : ''}</span>
         <span class="links">${placeLinks(h)}</span>${h.notes ? notesHTML(h.notes) : ''}
-      </li>`).join('')}</ul>` : empty('No stays yet.')}
+      </li>`).join('')}</ul>` : empty('No stays yet')}
     <div class="section-head"><h2>Tickets</h2><div class="toolbar"><button class="btn" data-act="add">Add a ticket</button>${menu([list.length ? '<button class="danger" data-act="clear">Clear all tickets</button>' : ''])}</div></div>
-    ${list.length ? byDate.map((g) => `<h3>${g.date ? `${esc(fmtDate(g.date))} <span class="muted small ital">${esc(relDays(g.date))}</span>` : 'Undated'}</h3><ul class="rows">${g.items.map((t) => ticketHTML(t, t === next)).join('')}</ul>`).join('') : empty('No tickets yet. Add trains, flights, buses and ferries.')}`;
+    ${list.length ? byDate.map((g) => `<h3>${g.date ? `${esc(fmtDate(g.date))} <span class="muted small">${esc(relDays(g.date))}</span>` : 'Undated'}</h3><ul class="rows">${g.items.map((t) => ticketHTML(t, t === next)).join('')}</ul>`).join('') : empty('No tickets yet. Add trains, flights, buses and ferries')}`;
   root.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;

@@ -2,7 +2,7 @@ import { trip, save, sortedDays, sortedItems, hotelOn, dayById, remove, ensureDa
 import { esc, fmtDate, fmtShort, hasCoords, haversine, fmtDist, fmtDur, dirLink, mapsLink, uid, addDays, daysBetween, timeToMin, nowMin, todayISO } from '../util.js';
 import { openEditor } from '../editor.js';
 import { FIELDS } from '../schema.js';
-import { placeLinks, notesHTML, empty, menu } from '../ui.js';
+import { placeLinks, notesHTML, empty, menu, icon } from '../ui.js';
 import { dayColor, transitLink, pruneRoutes } from '../routes.js';
 
 export function fmtHours(h) {
@@ -27,7 +27,7 @@ export function itemHTML(day, it, j, items, nowId) {
   return `${walk}<li class="item${it.done ? ' done' : ''}${nowId === it.id ? ' now' : ''}" data-day="${day.id}" data-item="${it.id}">
     <span class="time">${esc(it.time || '')}</span>
     <span class="title"><input type="checkbox" class="check" data-act="toggle" ${it.done ? 'checked' : ''} aria-label="done"> <span><span class="text" data-act="edit-item" title="Edit">${esc(it.title)}</span>${tag}${hours}</span></span>
-    <span class="actions"><button data-act="up" aria-label="move up" title="Move up" ${j === 0 ? 'disabled' : ''}>↑</button><button data-act="down" aria-label="move down" title="Move down" ${j === items.length - 1 ? 'disabled' : ''}>↓</button></span>
+    <span class="actions"><button data-act="up" aria-label="move up" title="Move up" ${j === 0 ? 'disabled' : ''}>${icon('up')}</button><button data-act="down" aria-label="move down" title="Move down" ${j === items.length - 1 ? 'disabled' : ''}>${icon('down')}</button></span>
     ${sub ? `<span class="sub">${sub}</span>` : ''}${it.notes ? `<span class="sub">${notesHTML(it.notes)}</span>` : ''}
   </li>`;
 }
@@ -65,7 +65,7 @@ export function dayHTML(d, i, opts = {}) {
     </div>
     ${meta.length ? `<div class="day-meta">${meta.join('')}</div>` : ''}
     ${d.notes ? `<div class="day-notes">${notesHTML(d.notes)}</div>` : ''}
-    ${items.length ? `<ol class="items">${items.map((it, j) => itemHTML(d, it, j, items, opts.nowId)).join('')}</ol>` : '<p class="muted small">Nothing planned yet.</p>'}
+    ${items.length ? `<ol class="items">${items.map((it, j) => itemHTML(d, it, j, items, opts.nowId)).join('')}</ol>` : '<p class="muted small">Nothing planned yet</p>'}
   </section>`;
 }
 
@@ -84,7 +84,7 @@ export function render(root) {
       ], 'More for the itinerary')}
     </div></div>
     ${days.length > 1 ? `<div class="day-strip">${days.map((d, i) => `<button class="day-chip${d.date === t ? ' today' : ''}" data-jump="${d.id}"><b><span class="swatch" style="background:${dayColor(i)}"></span>Day ${i + 1}</b>${d.date ? esc(fmtDate(d.date, { weekday: 'short', day: 'numeric', month: 'short' })) : 'undated'}${d.city ? ` · ${esc(d.city)}` : ''}</button>`).join('')}</div>` : ''}
-    ${days.length ? days.map((d, i) => dayHTML(d, i)).join('') : empty('No days yet. Add a day, or <a href="#import">import a spreadsheet</a>.')}`;
+    ${days.length ? days.map((d, i) => dayHTML(d, i)).join('') : empty('No days yet. Add a day, or <a href="#import">import a spreadsheet</a>')}`;
   root.querySelectorAll('[data-jump]').forEach((b) => { b.onclick = () => { const el = root.querySelector(`#day-${CSS.escape(b.dataset.jump)}`); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
   bind(root);
 }

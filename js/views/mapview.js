@@ -29,7 +29,7 @@ function popupHTML(o, kind) {
   if (o.address) lines.push(esc(o.address));
   if (o.cuisine) lines.push(esc(o.cuisine));
   if (o.tags) lines.push(esc(o.tags));
-  if (o.rating) lines.push(`${esc(o.rating)} ★ on Google`);
+  if (o.rating) lines.push(`Rated ${esc(o.rating)} on Google`);
   lines.push(`<a href="${mapsLink(o)}" target="_blank" rel="noopener">Open in Google Maps</a>`);
   return lines.join('<br>');
 }
@@ -131,9 +131,9 @@ export function render(root) {
       ], 'More for the map')}
     </div></div>
     ${days.length ? `<div class="day-strip"><a class="day-chip${day ? '' : ' current'}" href="#map/all"><b>All days</b>whole trip</a>${days.map((d, i) => `<a class="day-chip${d.id === sel ? ' current' : ''}" href="#map/${d.id}"><b><span class="swatch" style="background:${dayColor(i)}"></span>Day ${i + 1}</b>${d.date ? esc(fmtShort(d.date)) : 'undated'}${d.city ? ` · ${esc(d.city)}` : ''}</a>`).join('')}</div>` : ''}
-    ${missing ? `<div class="map-banner"><span>${missing} place${missing === 1 ? ' is' : 's are'} not on the map yet.</span><button class="btn" data-act="locate">Locate ${missing === 1 ? 'it' : 'them'}</button><span class="muted small" data-progress></span></div>` : ''}
+    ${missing ? `<div class="map-banner"><span>${missing} place${missing === 1 ? ' is' : 's are'} not on the map yet</span><button class="btn" data-act="locate">Locate ${missing === 1 ? 'it' : 'them'}</button><span class="muted small" data-progress></span></div>` : ''}
     <div class="map-layout"><div class="map-wrap"><div id="map-canvas"></div></div>
-      <aside class="map-side"><form class="map-search" data-act="search"><input type="search" name="q" placeholder="Search for a place to add…" autocomplete="off" aria-label="Search for a place"></form><div class="muted small" data-search-hint></div><div class="map-list" data-list></div></aside></div>
+      <aside class="map-side"><form class="map-search" data-act="search"><input type="search" name="q" placeholder="Search a place to add" autocomplete="off" aria-label="Search for a place"></form><div class="muted small" data-search-hint></div><div class="map-list" data-list></div></aside></div>
     <p class="map-hint"><span data-route-note></span> <span data-provider></span> Tap the map to add a place there. Drag a pin to correct its position.</p>`;
 
   const cur = root.querySelector('.day-strip .current');
@@ -244,7 +244,7 @@ function list(v) {
         out.push(row(it, dot(n, color), esc(it.time || '')));
       } else if (v.day) out.push(row({ title: it.title }, dot('–', null, 'none'), it.kind === 'transit' ? esc(it.time || 'travel') : 'not on the map'));
     }
-    if (v.day && !items.length) out.push('<div class="total">No stops on this day yet.</div>');
+    if (v.day && !items.length) out.push('<div class="total">No stops on this day yet</div>');
   }
   const group = (title, arr, label, cls) => { if (arr.length) out.push(`<h4>${title}</h4>`, ...arr.map((o) => row(o, dot(label, TYPE_COLOR[cls]), hasCoords(o) ? esc(o.city || '') : 'not on the map'))); };
   group('Stays', v.hotels, 'H', 'hotel');

@@ -21,7 +21,7 @@ export function itemHTML(c) {
   const soon = c.due && !c.done && c.due >= t && daysBetween(t, c.due) <= 2;
   return `<li class="row check-row${c.done ? ' done' : ''}${late ? ' late' : ''}" data-id="${c.id}">
     <span class="name"><input type="checkbox" class="check" data-act="toggle" ${c.done ? 'checked' : ''} aria-label="done"> <span class="text" data-act="edit" title="Edit">${esc(c.text)}</span></span>
-    <span class="actions">${c.due ? `<span class="due${late ? ' star' : soon ? ' ital' : ''}">${late ? 'overdue, ' : ''}${esc(fmtShort(c.due))}</span>` : ''}</span>
+    <span class="actions">${c.due ? `<span class="due${late ? ' late' : ''}">${late ? 'overdue, ' : ''}${esc(fmtShort(c.due))}</span>` : ''}</span>
     ${c.notes ? notesHTML(c.notes) : ''}
   </li>`;
 }
@@ -47,7 +47,7 @@ export function render(root) {
         list.length ? '<button class="danger" data-act="clear">Clear the checklist</button>' : '',
       ])}
     </div></div>
-    ${list.length ? groups.filter(([, items]) => items.length).map(([g, items]) => `<h3>${esc(g)} <span class="muted small">${items.filter((c) => c.done).length} of ${items.length}</span></h3><ul class="rows">${items.map(itemHTML).join('')}</ul>`).join('') : empty('Nothing on the list yet. The ⋯ menu adds booking reminders and packing basics in one go.')}`;
+    ${list.length ? groups.filter(([, items]) => items.length).map(([g, items]) => `<h3>${esc(g)} <span class="muted small">${items.filter((c) => c.done).length} of ${items.length}</span></h3><ul class="rows">${items.map(itemHTML).join('')}</ul>`).join('') : empty('Nothing on the list yet. The menu beside the button adds booking reminders and packing basics')}`;
 
   bind(root);
 }

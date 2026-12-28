@@ -50,9 +50,9 @@ export function render(root) {
       <p class="small muted">Reviewed ${esc(fmtDate(localISO(new Date(a.at))))}${a.usage ? `, ${a.usage.searches} web search${a.usage.searches === 1 ? '' : 'es'}, ${ai.costNote(a.usage)}` : ''}.</p>
       ${a.overview ? `<p class="overview">${esc(a.overview)}</p>` : ''}
       <div class="section-head"><h3>The itinerary</h3>${hidden.length ? `<button class="small quiet-link" data-act="toggle-hidden">${showDismissed ? 'Hide' : 'Show'} ${hidden.length} handled</button>` : ''}</div>
-      ${open.length || (showDismissed && hidden.length) ? `<ul class="rows" data-suggestions>${open.map(suggestionHTML).join('')}${showDismissed ? hidden.map(suggestionHTML).join('') : ''}</ul>` : empty('Nothing open.')}
+      ${open.length || (showDismissed && hidden.length) ? `<ul class="rows" data-suggestions>${open.map(suggestionHTML).join('')}${showDismissed ? hidden.map(suggestionHTML).join('') : ''}</ul>` : empty('Nothing open')}
       <div class="section-head"><h3>Worth adding</h3></div>
-      ${a.places.length ? [...groupBy(a.places, (p) => p.city || 'Elsewhere')].map(([city, list]) => `<h4 class="city-head">${esc(city)}</h4><ul class="rows" data-places>${list.map(placeHTML).join('')}</ul>`).join('') : empty('No new places suggested.')}
+      ${a.places.length ? [...groupBy(a.places, (p) => p.city || 'Elsewhere')].map(([city, list]) => `<h4 class="city-head">${esc(city)}</h4><ul class="rows" data-places>${list.map(placeHTML).join('')}</ul>`).join('') : empty('No new places suggested')}
     ` : ''}`;
 
   const setStatus = (t) => { status = t; root.querySelector('[data-status]').textContent = t; };

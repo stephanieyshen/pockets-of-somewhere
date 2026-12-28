@@ -47,12 +47,12 @@ function previewHTML(r) {
   return `<section class="ai-preview">
     <div class="section-head"><h3>What Claude read</h3><span class="muted small">${esc(summarize(r))}</span></div>
     ${r.trip.name || r.trip.start ? `<p><b>${esc(r.trip.name || 'Trip')}</b>${r.trip.start ? `, ${esc(r.trip.start)}${r.trip.end ? ` to ${esc(r.trip.end)}` : ''}` : ''}</p>` : ''}
-    ${r.days.map((d) => `<div class="ai-day"><div class="ai-day-head"><b>${d.date ? esc(fmtShort(d.date)) : 'Undated'}</b>${d.city ? ` <span class="day-city">${esc(d.city)}</span>` : ''}${d.title ? ` <span class="ital muted">${esc(d.title)}</span>` : ''}</div>
+    ${r.days.map((d) => `<div class="ai-day"><div class="ai-day-head"><b>${d.date ? esc(fmtShort(d.date)) : 'Undated'}</b>${d.city ? ` <span class="day-city">${esc(d.city)}</span>` : ''}${d.title ? ` <span class="muted">${esc(d.title)}</span>` : ''}</div>
       ${d.items.length ? `<ol class="ai-items">${d.items.map((it) => `<li><span class="time">${esc(it.time)}</span><span>${esc(it.title)}${kindTag(it)}${it.notes ? `<span class="small muted"> — ${esc(it.notes)}</span>` : ''}</span></li>`).join('')}</ol>` : ''}
       ${d.notes ? `<div class="small muted ai-notes">${esc(d.notes)}</div>` : ''}</div>`).join('')}
     ${r.hotels.length ? '<h4>Stays</h4>' : ''}${li(r.hotels, (h) => `<span class="name">${esc(h.name)}</span><span class="meta">${h.checkIn ? `${esc(fmtShort(h.checkIn))} to ${esc(fmtShort(h.checkOut))}` : ''}${h.address ? ` · ${esc(h.address)}` : ''}${h.price ? ` · ${esc(h.price)}` : ''}</span>`)}
     ${r.tickets.length ? '<h4>Tickets</h4>' : ''}${li(r.tickets, (k) => `<span class="name">${esc(k.mode)} ${esc(k.from)} → ${esc(k.to)}</span><span class="meta">${k.date ? esc(fmtShort(k.date)) : ''}${k.depart ? ` ${esc(k.depart)}` : ''}${k.arrive ? `–${esc(k.arrive)}` : ''}${k.number ? ` · ${esc(k.number)}` : ''}${k.price ? ` · ${esc(k.price)}` : ''}</span>`)}
-    ${r.food.length ? '<h4>Food</h4>' : ''}${li(r.food, (f) => `<span class="name">${f.must ? '<span class="star">★</span> ' : ''}${esc(f.name)}</span><span class="meta">${[f.city, f.cuisine].filter(Boolean).map(esc).join(' · ')}</span>`)}
+    ${r.food.length ? '<h4>Food</h4>' : ''}${li(r.food, (f) => `<span class="name">${f.must ? 'Must try: ' : ''}${esc(f.name)}</span><span class="meta">${[f.city, f.cuisine].filter(Boolean).map(esc).join(' · ')}</span>`)}
     ${r.spots.length ? '<h4>Spots</h4>' : ''}${li(r.spots, (p) => `<span class="name">${esc(p.name)}</span><span class="meta">${[p.city, p.tags].filter(Boolean).map(esc).join(' · ')}</span>`)}
     ${r.checklist.length ? '<h4>Checklist</h4>' : ''}${li(r.checklist, (c) => `<span class="name">${esc(c.text)}</span><span class="meta">${esc(c.group)}${c.due ? ` · by ${esc(fmtShort(c.due))}` : ''}</span>`)}
     ${r.trip.notes ? `<h4>Trip notes</h4><p class="small muted ai-notes">${esc(r.trip.notes)}</p>` : ''}
@@ -77,7 +77,7 @@ export function render(root) {
       <textarea data-act="paste" class="paste" placeholder="Paste cells here, then press Read"></textarea>
       <div class="toolbar"><button class="btn quiet" data-act="read-paste">Read pasted rows</button></div>
     </details>
-    ${imported ? '<div class="map-banner"><span>The import is in the trip.</span><a class="btn" href="#itinerary">Open the itinerary</a><a class="btn quiet" href="#map">Open the map</a></div>' : ''}
+    ${imported ? '<div class="map-banner"><span>The import is in the trip</span><a class="btn" href="#itinerary">Open the itinerary</a><a class="btn quiet" href="#map">Open the map</a></div>' : ''}
     <p class="small" data-status>${status}</p>
     ${lastRead && !aiResult ? (canAI
       ? `<div class="toolbar"><button class="btn" data-act="ai-read" ${aiBusy ? 'disabled' : ''}>${aiBusy ? 'Reading…' : 'Read everything with Claude'}</button><span class="muted small" data-ai-note>${esc(aiNote)}</span></div>`
