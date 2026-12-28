@@ -1,4 +1,4 @@
-import { sleep } from './util.js';
+import { sleep, hasCoords, haversine } from './util.js';
 import { trip } from './store.js';
 import * as gm from './gmaps.js';
 
@@ -38,27 +38,57 @@ export function simplifyAddress(address, city = '') {
   return town && town !== street ? `${street}, ${town}` : street;
 }
 
-async function nominatim(q) {
+// The part of the world the trip happens in around a city: a box over every located city and stay within 1500 km of it.
+export function regionFor(city) {
+  const pts = [...Object.values(trip.cityCoords), ...trip.hotels].filter(hasCoords);
+  if (!pts.length) return null;
+  const c = trip.cityCoords[(city || '').trim()];
+  const near = c ? pts.filter((p) => haversine(p, c) <= 1500e3) : pts;
+  const lats = near.map((p) => p.lat), lngs = near.map((p) => p.lng), pad = 1.5;
+  return { w: Math.min(...lngs) - pad, s: Math.min(...lats) - pad, e: Math.max(...lngs) + pad, n: Math.max(...lats) + pad };
+}
+export const inRegion = (r, p) => !r || (p.lat >= r.s && p.lat <= r.n && p.lng >= r.w && p.lng <= r.e);
+const boxKey = (r) => (r ? `b${[r.w, r.s, r.e, r.n].map((x) => x.toFixed(0)).join(',')}:` : '');
+
+async function nominatim(q, box) {
   const wait = Math.max(0, last + 1100 - Date.now());
   if (wait) await sleep(wait);
   last = Date.now();
-  const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' } });
+  const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}${box ? `&viewbox=${box.w},${box.n},${box.e},${box.s}&bounded=1` : ''}`, { headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error(`geocoder ${r.status}`);
   const j = await r.json();
   return j[0] ? { lat: +j[0].lat, lng: +j[0].lon, label: j[0].display_name } : null;
 }
 let lastPhoton = 0;
-async function photon(q) {
+async function photon(q, box) {
   const wait = Math.max(0, lastPhoton + 700 - Date.now());
   if (wait) await sleep(wait);
   lastPhoton = Date.now();
-  const r = await fetch(`https://photon.komoot.io/api/?limit=1&q=${encodeURIComponent(q)}`);
+  const r = await fetch(`https://photon.komoot.io/api/?limit=1&lang=default&q=${encodeURIComponent(q)}${box ? `&bbox=${box.w},${box.s},${box.e},${box.n}` : ''}`);
   if (!r.ok) throw new Error(`geocoder ${r.status}`);
   const j = await r.json();
   const f = j.features && j.features[0];
   if (!f) return null;
   const p = f.properties || {};
   return { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], label: [p.name, p.street, p.housenumber, p.city || p.county, p.country].filter(Boolean).join(', ') };
+}
+
+// Photon answers with its nearest guess however loose. A result counts only when every word of the name
+// appears in it, give or take a typo ("Casa Batlo" matches "Casa Batlló", "Royal Alcazar" does not match a hospital).
+// Names are asked for in the local language, so the test is not thrown by the browser's language.
+const words = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+function editDistance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+export function resembles(name, label) {
+  const have = words(label);
+  return words(name).every((w) => have.some((h) => editDistance(w, h) <= (w.length >= 6 ? 2 : w.length >= 5 ? 1 : 0)));
 }
 
 export async function geocode(q) {
@@ -72,38 +102,41 @@ export async function geocode(q) {
 }
 
 // Tries the exact text first, then a simplified street address, then a typo-tolerant search.
-export async function locate(o) {
+// With a region, results outside it are passed over and the name is also searched inside it alone.
+export async function locate(o, region = null) {
   const city = (o.city || '').trim();
   const name = (o.name || o.title || '').trim();
   if (gm.enabled()) {
     const q = o.address ? queryFor(o) : [name, city].filter(Boolean).join(', ');
     const key = `g:${q}`;
     try {
-      if (key in cache) { if (cache[key]) return cache[key]; }
+      if (key in cache) { if (cache[key] && inRegion(region, cache[key])) return cache[key]; }
       else {
         const r = await gm.searchPlace(q, trip.cityCoords[city]);
         cache[key] = r;
         try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch {}
-        if (r) return r;
+        if (r && inRegion(region, r)) return r;
       }
     } catch (e) { console.warn('google places', e); }
   }
   const tries = [];
-  const push = (fn, q) => { q = (q || '').trim(); if (q && !tries.some((t) => t.q === q && t.fn === fn)) tries.push({ fn, q }); };
+  const push = (fn, q, box, check) => { q = (q || '').trim(); if (q && !tries.some((t) => t.q === q && t.fn === fn && t.box === box)) tries.push({ fn, q, box, check }); };
   if (o.address) { push(nominatim, queryFor(o)); push(nominatim, simplifyAddress(o.address, city)); }
   if (name) push(nominatim, [name, city].filter(Boolean).join(', '));
-  if (o.address) push(photon, simplifyAddress(o.address, city));
-  if (name) push(photon, [name, city].filter(Boolean).join(' '));
+  if (name && region) push(nominatim, name, region);
+  if (o.address) push(photon, simplifyAddress(o.address, city), region);
+  if (name) push(photon, [name, city].filter(Boolean).join(' '), region, name);
+  if (name && city && region) push(photon, name, region, name);
   for (const t of tries) {
-    const key = `${t.fn === photon ? 'p:' : ''}${t.q}`;
+    const key = `${t.fn === photon ? 'p2:' : ''}${boxKey(t.box)}${t.q}`;
     let res;
     if (key in cache) res = cache[key];
     else {
-      res = await t.fn(t.q);
+      res = await t.fn(t.q, t.box);
       cache[key] = res;
       try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch {}
     }
-    if (res) return res;
+    if (res && inRegion(region, res) && (!t.check || resembles(t.check, res.label))) return res;
   }
   return null;
 }

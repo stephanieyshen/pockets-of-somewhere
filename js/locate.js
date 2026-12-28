@@ -1,14 +1,19 @@
 import { trip, save, cities } from './store.js';
 import { hasCoords } from './util.js';
-import { locate, queryFor } from './geo.js';
+import { locate, queryFor, regionFor, inRegion } from './geo.js';
 
+// Places still to locate: those without coordinates, and those whose pin sits outside the part of the world
+// the trip happens in (a wrong geocoder hit), unless the pin was dragged there by hand. Cities come first,
+// since they define that region.
 export function targets() {
   const out = [];
-  for (const h of trip.hotels) if (!hasCoords(h)) out.push({ o: h, info: h, q: queryFor(h) });
-  for (const f of trip.food) if (!hasCoords(f)) out.push({ o: f, info: f, q: queryFor(f) });
-  for (const s of trip.spots) if (!hasCoords(s)) out.push({ o: s, info: s, q: queryFor(s) });
-  for (const d of trip.days) for (const it of d.items) if (!hasCoords(it) && it.kind !== 'transit' && !('place' in it && !it.place) && !/^(drop off|check.?in|check.?out|buy ticket|may need|free time|rest)/i.test(it.title)) { const info = it.place ? { name: it.place, address: it.address, city: '' } : { name: cleanTitle(it.title), address: it.address, city: d.city }; out.push({ o: it, info, q: queryFor(info) }); }
   for (const c of cities()) if (!trip.cityCoords[c]) out.push({ o: null, city: c, info: { name: c }, q: c });
+  const regions = {};
+  const off = (o, city) => !hasCoords(o) || (!o.pinned && !inRegion(regions[city] ??= regionFor(city), o));
+  for (const h of trip.hotels) if (!hasCoords(h)) out.push({ o: h, info: h, q: queryFor(h) });
+  for (const f of trip.food) if (off(f, f.city)) out.push({ o: f, info: f, q: queryFor(f), near: f.city });
+  for (const s of trip.spots) if (off(s, s.city)) out.push({ o: s, info: s, q: queryFor(s), near: s.city });
+  for (const d of trip.days) for (const it of d.items) if (off(it, d.city) && it.kind !== 'transit' && !('place' in it && !it.place) && !/^(drop off|check.?in|check.?out|buy ticket|may need|free time|rest)/i.test(it.title)) { const info = it.place ? { name: it.place, address: it.address, city: '' } : { name: cleanTitle(it.title), address: it.address, city: d.city }; out.push({ o: it, info, q: queryFor(info), near: d.city, day: d }); }
   return out.filter((t) => t.q);
 }
 
@@ -25,7 +30,8 @@ export async function locateAll(progressEl, btn) {
     const t = list[i];
     if (progressEl) progressEl.textContent = `${i + 1} of ${list.length}: ${t.q}`;
     try {
-      const r = await locate(t.info);
+      const r = await locate(t.info, t.o && 'near' in t ? regionFor(t.near) : null);
+      if (t.o && hasCoords(t.o) && (!r || r.lat !== t.o.lat || r.lng !== t.o.lng)) { t.o.lat = null; t.o.lng = null; if (t.day) for (const it of t.day.items) it.walk = null; }
       if (r) {
         found++;
         if (t.o) {

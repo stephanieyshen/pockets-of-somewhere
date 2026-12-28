@@ -131,7 +131,7 @@ export function render(root) {
       ], 'More for the map')}
     </div></div>
     ${days.length ? `<div class="day-strip"><a class="day-chip${day ? '' : ' current'}" href="#map/all"><b>All days</b>whole trip</a>${days.map((d, i) => `<a class="day-chip${d.id === sel ? ' current' : ''}" href="#map/${d.id}"><b><span class="swatch" style="background:${dayColor(i)}"></span>Day ${i + 1}</b>${d.date ? esc(fmtShort(d.date)) : 'undated'}${d.city ? ` · ${esc(d.city)}` : ''}</a>`).join('')}</div>` : ''}
-    ${missing ? `<div class="map-banner"><span>${missing} place${missing === 1 ? ' is' : 's are'} not on the map yet</span><button class="btn" data-act="locate">Locate ${missing === 1 ? 'it' : 'them'}</button><span class="muted small" data-progress></span></div>` : ''}
+    ${missing ? `<div class="map-banner"><span>${missing} place${missing === 1 ? ' is' : 's are'} missing from the map or far from the trip</span><button class="btn" data-act="locate">Locate ${missing === 1 ? 'it' : 'them'}</button><span class="muted small" data-progress></span></div>` : ''}
     <div class="map-layout"><div class="map-wrap"><div id="map-canvas"></div></div>
       <aside class="map-side"><form class="map-search" data-act="search"><input type="search" name="q" placeholder="Search a place to add" autocomplete="off" aria-label="Search for a place"></form><div class="muted small" data-search-hint></div><div class="map-list" data-list></div></aside></div>
     <p class="map-hint"><span data-route-note></span> <span data-provider></span> Tap the map to add a place there. Drag a pin to correct its position.</p>`;
@@ -199,7 +199,7 @@ function draw(sel, refit = true) {
   const v = visible(sel);
   const main = [], side = [];
   const put = (o, label, cls, kind, color, opts = {}) => {
-    M.marker(o, label, cls, popupHTML(o, kind), (lat, lng) => { o.lat = +lat.toFixed(6); o.lng = +lng.toFixed(6); invalidateWalks(o); save(true); draw(sel, false); }, color, opts);
+    M.marker(o, label, cls, popupHTML(o, kind), (lat, lng) => { o.lat = +lat.toFixed(6); o.lng = +lng.toFixed(6); o.pinned = true; invalidateWalks(o); save(true); draw(sel, false); }, color, opts);
     (opts.small ? side : main).push([o.lat, o.lng]);
   };
   for (const f of v.food.filter(hasCoords)) put(f, 'F', 'food', f.tried ? 'food · tried' : 'food', null, { small: true });
