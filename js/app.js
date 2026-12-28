@@ -13,6 +13,9 @@ import * as importview from './views/importview.js';
 import * as tripview from './views/tripview.js';
 import * as checklist from './views/checklist.js';
 import * as suggest from './views/suggest.js';
+import { retidy } from './importer.js';
+
+retidy();
 
 const routes = { home, today, itinerary, map: mapview, food, spots, tickets, mood, checklist, suggest, import: importview, trip: tripview };
 // Seven sections plus Settings, which is the icon at the end. Food and Spots share the Places entry; Import and Suggestions are reached from Settings.

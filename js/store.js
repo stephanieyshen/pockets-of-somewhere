@@ -5,11 +5,13 @@ const OLD = 'pos.trip.v1', INDEX = 'pos.trips.v1', CUR = 'pos.current';
 const tkey = (id) => `pos.trip.${id}`;
 const listeners = new Set();
 
+// Raised when stored trips need a one-time clean-up (see retidy in importer.js).
+export const TRIP_V = 2;
 export function blankTrip() {
-  return { v: 1, name: '', start: '', end: '', notes: '', gmapsKey: '', aiKey: '', cityCoords: {}, hotels: [], days: [], food: [], spots: [], tickets: [], mood: [], checklist: [], advice: null };
+  return { v: TRIP_V, name: '', start: '', end: '', notes: '', gmapsKey: '', aiKey: '', cityCoords: {}, hotels: [], days: [], food: [], spots: [], tickets: [], mood: [], checklist: [], advice: null };
 }
 export function normalize(t) {
-  const out = { ...blankTrip(), ...(t || {}) };
+  const out = { ...blankTrip(), v: 1, ...(t || {}) };
   for (const k of ['hotels', 'days', 'food', 'spots', 'tickets', 'mood', 'checklist']) if (!Array.isArray(out[k])) out[k] = [];
   if (!out.cityCoords || typeof out.cityCoords !== 'object') out.cityCoords = {};
   for (const k of ['hotels', 'days', 'food', 'spots', 'tickets', 'mood', 'checklist']) for (const o of out[k]) if (!o.id) o.id = uid();

@@ -13,7 +13,7 @@ export function targets() {
   for (const h of trip.hotels) if (!hasCoords(h)) out.push({ o: h, info: h, q: queryFor(h) });
   for (const f of trip.food) if (off(f, f.city)) out.push({ o: f, info: f, q: queryFor(f), near: f.city });
   for (const s of trip.spots) if (off(s, s.city)) out.push({ o: s, info: s, q: queryFor(s), near: s.city });
-  for (const d of trip.days) for (const it of d.items) if (off(it, d.city) && it.kind !== 'transit' && !('place' in it && !it.place) && !/^(drop off|check.?in|check.?out|buy ticket|may need|free time|rest)/i.test(it.title)) { const info = it.place ? { name: it.place, address: it.address, city: '' } : { name: cleanTitle(it.title), address: it.address, city: d.city }; out.push({ o: it, info, q: queryFor(info), near: d.city, day: d }); }
+  for (const d of trip.days) for (const it of d.items) if (off(it, d.city) && it.kind !== 'transit' && !('place' in it && !it.place) && !/^(drop off|check.?in|check.?out|buy ticket|may need|free time|rest)/i.test(it.title)) { const info = it.place ? { name: it.place, address: it.address, city: '' } : { name: cleanTitle(it.title), address: it.address, city: it.near || d.city }; out.push({ o: it, info, q: queryFor(info), near: d.city, day: d, alts: it.near && !it.place ? [{ ...info, city: d.city }] : [] }); }
   return out.filter((t) => t.q);
 }
 
@@ -30,7 +30,9 @@ export async function locateAll(progressEl, btn) {
     const t = list[i];
     if (progressEl) progressEl.textContent = `${i + 1} of ${list.length}: ${t.q}`;
     try {
-      const r = await locate(t.info, t.o && 'near' in t ? regionFor(t.near) : null);
+      const region = t.o && 'near' in t ? regionFor(t.near) : null;
+      let r = await locate(t.info, region);
+      for (const alt of t.alts || []) if (!r) r = await locate(alt, region);
       if (t.o && hasCoords(t.o) && (!r || r.lat !== t.o.lat || r.lng !== t.o.lng)) { t.o.lat = null; t.o.lng = null; if (t.day) for (const it of t.day.items) it.walk = null; }
       if (r) {
         found++;

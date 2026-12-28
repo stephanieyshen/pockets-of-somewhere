@@ -1,5 +1,5 @@
-import { localISO, pad, addDays, uid } from './util.js';
-import { trip, ensureDay, findDay } from './store.js';
+import { localISO, pad, addDays, uid, hasCoords, fmtShort } from './util.js';
+import { trip, ensureDay, findDay, save, TRIP_V, currentId } from './store.js';
 import { cleanTitle } from './locate.js';
 
 export const TYPES = {
@@ -410,6 +410,75 @@ export function parseTransit(text, rowCity = '') {
   return { from, to, mode, ranges, single, dayTrip, notes: lines.slice(1).join('\n') };
 }
 
+// --- clean-up of stops that came from sheet cells ---
+const URL_RE = /https?:\/\/\S+/g;
+// "buy ticket 5 days before the trip…", "need to book a table": something to do, not somewhere to go
+export const isTask = (t) => /^((may|might|will|we|you)\s+)?(need to\s+)?(buy|book|reserve|purchase)\b.*\b(tickets?|pass(es)?|entry|entrance|reservations?|tables?|seats?|online|in advance|ahead|before)\b/i.test(t);
+// a cell that is a remark on the cell before it: a task, a bare link, "note: …", "may need …"
+export const isNote = (t) => isTask(t) || /^https?:\/\//i.test(t) || /^(notes?|tips?|reminder|nb|ps|fyi)\s*[:\-–]/i.test(t) || /^may need\b/i.test(t);
+function taskFrom(text, date, tripStart, about) {
+  const body = text.replace(URL_RE, ' ').replace(/\s+/g, ' ').trim();
+  const m = /(\d+)\s*(day|week)s?\s+(before|ahead|in advance|prior)/i.exec(body);
+  const base = /before (the|our) trip/i.test(body) && tripStart ? tripStart : date;
+  const due = base ? addDays(base, m ? -(+m[1]) * (/week/i.test(m[2]) ? 7 : 1) : -1) : '';
+  const notes = [about ? `For ${about}${date ? `, ${fmtShort(date)}` : ''}` : (date ? `For ${fmtShort(date)}` : ''), ...(text.match(URL_RE) || [])].filter(Boolean).join('\n');
+  return { text: body.charAt(0).toUpperCase() + body.slice(1), group: 'Bookings', due, notes, done: false };
+}
+const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+// Stops on a day with a train or day trip are searched for in the town they happen in, not the day's city:
+// after "Day trip Barcelona to Montserrat" the stops get near = "Montserrat"; before "Train Seville to Lisbon"
+// on a day filed under Lisbon they get near = "Seville".
+function setNear(day, items) {
+  const city = day.city || '';
+  const isStop = (it) => it.kind !== 'transit' && it.kind !== 'hotel';
+  let start = 0, near = '';
+  items.forEach((it, i) => {
+    const tr = it.kind === 'transit' ? parseTransit(it.title, city) : null;
+    if (!tr) { if (near && isStop(it) && !it.near) it.near = near; return; }
+    if (tr.mode !== 'flight') {
+      if (!tr.dayTrip && tr.from && !sameName(tr.from, city)) for (const p of items.slice(start, i)) if (isStop(p) && !p.near) p.near = tr.from;
+      near = sameName(tr.to, city) ? '' : tr.to;
+    } else near = '';
+    start = i + 1;
+  });
+}
+// Tidies one day in place. Note cells are folded into the stop before them (tasks are also returned for the
+// checklist), "(train ride)" in brackets no longer makes a place a journey, and stops get their town.
+// Stops read by Claude (they carry 'place') are left as they are.
+export function tidyDay(day, tripStart = '') {
+  const items = [...day.items].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
+  const tasks = [], kept = [];
+  let last = null;
+  for (const it of items) {
+    if ('place' in it) { kept.push(it); last = it; continue; }
+    if (isNote(it.title) && !hasCoords(it)) {
+      let whole = [it.title, it.notes].filter(Boolean).join('\n');
+      if (it.link && !whole.includes(it.link)) whole += `\n${it.link}`;
+      if (isTask(it.title)) tasks.push(taskFrom(whole, day.date, tripStart, last ? last.title : ''));
+      if (last) last.notes = [last.notes, whole].filter(Boolean).join('\n'); else day.notes = [day.notes, whole].filter(Boolean).join('\n');
+      continue;
+    }
+    if (it.kind === 'transit' && /\(/.test(it.title) && !parseTransit(it.title, day.city)) it.kind = guessKind(it.title.replace(/\([^)]*\)?/g, ' '));
+    kept.push(it); last = it;
+  }
+  const removed = day.items.length - kept.length;
+  day.items = day.items.filter((it) => kept.includes(it));
+  setNear(day, kept.filter((it) => !('place' in it)));
+  return { tasks, removed };
+}
+function addTasks(tasks) {
+  let n = 0;
+  for (const c of tasks) if (!trip.checklist.some((x) => x.text.toLowerCase() === c.text.toLowerCase())) { trip.checklist.push({ id: uid(), ...c }); n++; }
+  return n;
+}
+// Trips imported before this clean-up existed get it once.
+export function retidy() {
+  if (!currentId || (trip.v || 1) >= TRIP_V) return;
+  for (const d of trip.days) addTasks(tidyDay(d, trip.start).tasks);
+  trip.v = TRIP_V;
+  save(true);
+}
+
 function itemFromText(text, link) {
   const lines = String(text).split(/\n+/).map((s) => s.trim()).filter(Boolean);
   let title = lines[0] || '', notes = lines.slice(1).join('\n');
@@ -433,8 +502,9 @@ export function convert(sheet) {
   const out = { hotels: [], tickets: [], days: [], food: [], spots: [], notes: '' };
   if (type === 'skip') return out;
   if (type === 'notes') { out.notes = rows.map((r) => r.filter((v) => v != null && v !== '').map(str).join(' ')).filter(Boolean).join('\n'); return out; }
-  if (type === 'wide') return convertWide(sheet, year);
+  if (type === 'wide') return { ...convertWide(sheet, year), tidy: true };
   if (type === 'days') {
+    out.tidy = true;
     let date = '', city = '';
     rows.forEach((row, ri) => {
       const dv = get(row, 'date');
@@ -510,7 +580,7 @@ function convertWide(sheet, year) {
       const text = String(v).trim();
       if (!text) return;
       const link = rowLinks[ri] ? rowLinks[ri][i] : '';
-      const tr = parseTransit(text, day.city);
+      const tr = isNote(text) ? null : parseTransit(text, day.city);
       const item = itemFromText(text, link);
       if (tr) {
         item.kind = 'transit';
@@ -579,6 +649,7 @@ export function readTakeoutJSON(text) {
 // merge converted records into the trip; returns counts
 export function mergeInto(converted) {
   const counts = { hotels: 0, tickets: 0, days: 0, items: 0, food: 0, spots: 0, notes: 0 };
+  const touched = new Set();
   for (const k of ['hotels', 'tickets', 'food', 'spots']) for (const o of converted[k]) { o.id = uid(); trip[k].push(o); counts[k]++; }
   for (const d of converted.days) {
     let day;
@@ -589,6 +660,7 @@ export function mergeInto(converted) {
     }
     if (d.title && !day.title) day.title = d.title;
     if (d.notes && !day.notes) day.notes = d.notes;
+    touched.add(day);
     let seq = day.items.reduce((m, it) => Math.max(m, it.seq ?? 0), -1) + 1;
     for (const it of d.items) {
       it.seq = seq++; day.items.push(it); counts.items++;
@@ -601,6 +673,10 @@ export function mergeInto(converted) {
         }
       }
     }
+  }
+  if (converted.tidy) {
+    const start = trip.start || [...touched].map((d) => d.date).filter(Boolean).sort()[0] || '';
+    for (const day of touched) { const r = tidyDay(day, start); counts.items -= r.removed; const n = addTasks(r.tasks); if (n) counts.checklist = (counts.checklist || 0) + n; }
   }
   if (converted.notes) { trip.notes = [trip.notes, converted.notes].filter(Boolean).join('\n\n'); counts.notes = 1; }
   const dates = [...trip.days.map((d) => d.date), ...trip.hotels.flatMap((h) => [h.checkIn, h.checkOut]), ...trip.tickets.map((t) => t.date)].filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x || '')).sort();
