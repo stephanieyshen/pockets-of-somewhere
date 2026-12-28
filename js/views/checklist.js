@@ -29,14 +29,11 @@ export function itemHTML(c) {
 export function render(root) {
   const list = trip.checklist;
   const done = list.filter((c) => c.done).length;
-  const r = tripDates();
-  const t = todayISO();
-  const countdown = r ? (t < r.start ? `${daysBetween(t, r.start)} days to go` : t <= r.end ? 'On the trip' : 'Trip over') : '';
   const unconfirmed = [...trip.tickets.filter((x) => !x.confirmation), ...trip.hotels.filter((h) => !h.confirmation)].length;
   const groups = GROUPS.map((g) => [g, list.filter((c) => c.group === g && (!hideDone || !c.done)).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || (a.due || '9').localeCompare(b.due || '9'))]);
   const other = list.filter((c) => !GROUPS.includes(c.group) && (!hideDone || !c.done));
   if (other.length) groups.push(['Other', other]);
-  root.innerHTML = `<div class="section-head"><h2>Checklist <span class="muted small">${list.length ? `${done} of ${list.length} done` : ''}${countdown ? ` · ${countdown}` : ''}</span></h2>
+  root.innerHTML = `<div class="section-head"><h2>Checklist <span class="muted small">${list.length ? `${done} of ${list.length} done` : ''}</span></h2>
     <div class="toolbar small">
       <button class="btn" data-act="add">Add an item</button>
       ${menu([
@@ -47,7 +44,7 @@ export function render(root) {
         list.length ? '<button class="danger" data-act="clear">Clear the checklist</button>' : '',
       ])}
     </div></div>
-    ${list.length ? groups.filter(([, items]) => items.length).map(([g, items]) => `<h3>${esc(g)} <span class="muted small">${items.filter((c) => c.done).length} of ${items.length}</span></h3><ul class="rows">${items.map(itemHTML).join('')}</ul>`).join('') : empty('Nothing on the list yet. The menu beside the button adds booking reminders and packing basics')}`;
+    ${list.length ? groups.filter(([, items]) => items.length).map(([g, items]) => `<h3>${esc(g)} <span class="muted small">${items.filter((c) => c.done).length} of ${items.length}</span></h3><ul class="rows">${items.map(itemHTML).join('')}</ul>`).join('') : empty('Nothing on the list yet')}`;
 
   bind(root);
 }

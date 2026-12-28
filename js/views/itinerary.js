@@ -1,5 +1,5 @@
 import { trip, save, sortedDays, sortedItems, hotelOn, dayById, remove, ensureDay, nextSeq } from '../store.js';
-import { esc, fmtDate, fmtShort, hasCoords, haversine, fmtDist, fmtDur, dirLink, mapsLink, uid, addDays, daysBetween, timeToMin, nowMin, todayISO } from '../util.js';
+import { esc, fmtDate, fmtShort, hasCoords, haversine, fmtDist, fmtDur, dirLink, host, uid, addDays, daysBetween, timeToMin, nowMin, todayISO } from '../util.js';
 import { openEditor } from '../editor.js';
 import { FIELDS } from '../schema.js';
 import { placeLinks, notesHTML, empty, menu, icon } from '../ui.js';
@@ -12,7 +12,7 @@ export function fmtHours(h) {
   return `${whole || ''}${f} h`.trim();
 }
 
-export function itemHTML(day, it, j, items, nowId) {
+export function itemHTML(day, it, j, items, nowId, links) {
   const prev = items[j - 1];
   let walk = '';
   if (prev && hasCoords(prev) && hasCoords(it)) {
@@ -23,7 +23,7 @@ export function itemHTML(day, it, j, items, nowId) {
   }
   const tag = it.kind && it.kind !== 'sight' && it.kind !== 'other' ? `<span class="tag">${esc(it.kind)}</span>` : '';
   const hours = it.hours ? `<span class="muted small hours">${fmtHours(it.hours)}</span>` : '';
-  const sub = [it.address ? esc(it.address) : '', it.kind === 'transit' ? '' : placeLinks(it)].filter(Boolean).join(' · ');
+  const sub = [it.address ? esc(it.address) : '', it.kind === 'transit' ? '' : links ? placeLinks(it) : it.link ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(host(it.link))}</a>` : ''].filter(Boolean).join(' · ');
   return `${walk}<li class="item${it.done ? ' done' : ''}${nowId === it.id ? ' now' : ''}" data-day="${day.id}" data-item="${it.id}">
     <span class="time">${esc(it.time || '')}</span>
     <span class="title"><input type="checkbox" class="check" data-act="toggle" ${it.done ? 'checked' : ''} aria-label="done"> <span><span class="text" data-act="edit-item" title="Edit">${esc(it.title)}</span>${tag}${hours}</span></span>
@@ -46,8 +46,8 @@ export function dayHTML(d, i, opts = {}) {
     const cached = items[k].walk && items[k].walk.from === items[k - 1].id ? items[k].walk : null;
     walkTotal += cached ? cached.s : (haversine(items[k - 1], items[k]) * 1.3) / 1.3;
   }
-  for (const t of tix) meta.push(`<span><a href="#tickets">${esc(t.mode)}</a> ${esc(t.from)} to ${esc(t.to)}${t.depart ? `, ${esc(t.depart)}` : ''}</span>`);
-  if (hotel) meta.push(`<span>Night at <a href="${mapsLink(hotel)}" target="_blank" rel="noopener">${esc(hotel.name)}</a></span>`);
+  for (const t of tix) meta.push(`<span><span class="mode">${esc(t.mode)}</span> ${esc(t.from)} to ${esc(t.to)}${t.depart ? `, ${esc(t.depart)}` : ''}</span>`);
+  if (hotel) meta.push(`<span>Night at ${esc(hotel.name)}</span>`);
   if (walkTotal) meta.push(`<span>About ${fmtDur(walkTotal)} of walking</span>`);
   const dateLabel = d.date ? fmtDate(d.date) : 'Undated';
   const more = menu([
@@ -61,11 +61,12 @@ export function dayHTML(d, i, opts = {}) {
     <div class="day-head">
       <div class="day-num" style="background:${dayColor(i)}">${i + 1}</div>
       <div><span class="day-date">${dateLabel}</span>${d.city ? `<span class="day-city">${esc(d.city)}</span>` : ''}${d.title ? `<div class="day-title">${esc(d.title)}</div>` : ''}</div>
-      <div class="toolbar"><button class="btn quiet" data-act="add-item">Add stop</button>${more}</div>
+      <div class="toolbar">${more}</div>
     </div>
     ${meta.length ? `<div class="day-meta">${meta.join('')}</div>` : ''}
     ${d.notes ? `<div class="day-notes">${notesHTML(d.notes)}</div>` : ''}
-    ${items.length ? `<ol class="items">${items.map((it, j) => itemHTML(d, it, j, items, opts.nowId)).join('')}</ol>` : '<p class="muted small">Nothing planned yet</p>'}
+    ${items.length ? `<ol class="items">${items.map((it, j) => itemHTML(d, it, j, items, opts.nowId, opts.links)).join('')}</ol>` : '<p class="muted small">Nothing planned yet</p>'}
+    <button class="add-row" data-act="add-item">Add a stop</button>
   </section>`;
 }
 

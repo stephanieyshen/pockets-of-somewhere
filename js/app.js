@@ -1,4 +1,6 @@
-import { trip, onChange, readShareHash, tripDates, isEmpty, currentId, allTrips, createTrip, setCurrent } from './store.js';
+import { trip, onChange, readShareHash, tripDates, isEmpty, currentId, allTrips, createTrip, setCurrent, sortedDays } from './store.js';
+import { dayColor } from './routes.js';
+import { icon } from './ui.js';
 import { esc, fmtRange, todayISO, daysBetween } from './util.js';
 import * as home from './views/home.js';
 import * as today from './views/today.js';
@@ -13,7 +15,7 @@ import * as checklist from './views/checklist.js';
 import * as suggest from './views/suggest.js';
 
 const routes = { home, today, itinerary, map: mapview, food, spots, tickets, mood, checklist, suggest, import: importview, trip: tripview };
-// Seven sections plus Settings. Food and Spots share the Places entry; Import and Suggestions are reached from Settings.
+// Seven sections plus Settings, which is the icon at the end. Food and Spots share the Places entry; Import and Suggestions are reached from Settings.
 const NAV = [['today', 'Today'], ['itinerary', 'Itinerary'], ['map', 'Map'], ['food', 'Places'], ['tickets', 'Bookings'], ['checklist', 'Checklist'], ['mood', 'Moodboard'], ['trip', 'Settings']];
 const NAV_OF = { spots: 'food', import: 'trip', suggest: 'trip' };
 
@@ -22,6 +24,8 @@ let view = document.getElementById('view');
 const foot = document.getElementById('foot');
 const title = document.getElementById('trip-title');
 const dates = document.getElementById('trip-dates');
+const brand = document.getElementById('brand');
+const ribbon = document.getElementById('ribbon');
 
 function current() {
   const name = location.hash.replace(/^#/, '').split(/[?/]/)[0];
@@ -30,28 +34,30 @@ function current() {
 }
 function renderNav() {
   const c = NAV_OF[current()] || current();
-  nav.innerHTML = NAV.map(([k, l]) => `<a href="#${k}" class="${k === c ? 'current' : ''}${k === 'trip' ? ' last' : ''}">${l}</a>`).join('');
+  nav.innerHTML = NAV.map(([k, l]) => `<a href="#${k}" class="${k === c ? 'current' : ''}${k === 'trip' ? ' last' : ''}"${k === 'trip' ? ' aria-label="Settings" title="Settings"' : ''}>${k === 'trip' ? icon('settings') : l}</a>`).join('');
   const cur = nav.querySelector('.current');
   if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+// Where the trip stands today, shown beside the dates.
+function status(r) {
+  const t = todayISO();
+  const total = daysBetween(r.start, r.end) + 1;
+  if (t < r.start) { const n = daysBetween(t, r.start); return `${n} day${n === 1 ? '' : 's'} to go`; }
+  if (t > r.end) return 'Finished';
+  return `Day ${daysBetween(r.start, t) + 1} of ${total}`;
 }
 function renderHead() {
   const atHome = current() === 'home';
   document.body.classList.toggle('at-home', atHome);
+  brand.innerHTML = atHome ? 'Pockets of Somewhere' : `${icon('left')}Trips`;
   title.textContent = atHome ? '' : trip.name || (isEmpty() ? 'A new trip' : 'Untitled trip');
   const r = atHome ? null : tripDates();
-  dates.textContent = r ? fmtRange(r.start, r.end) : '';
+  dates.textContent = r ? `${fmtRange(r.start, r.end)} · ${status(r)}` : '';
+  const t = todayISO();
+  ribbon.innerHTML = atHome ? '' : sortedDays().map((d, i) => `<span class="${d.date === t ? 'today' : d.date && d.date > t ? 'later' : ''}" style="background:${dayColor(i)}"></span>`).join('');
 }
 function renderFoot() {
-  const r = current() === 'home' ? null : tripDates();
-  let s = '';
-  if (r) {
-    const t = todayISO();
-    const total = daysBetween(r.start, r.end) + 1;
-    if (t < r.start) s = `${daysBetween(t, r.start)} days until departure · ${total} days away`;
-    else if (t > r.end) { const done = trip.days.reduce((n, d) => n + d.items.filter((i) => i.done).length, 0); s = `Home again. ${total} days, ${done} thing${done === 1 ? '' : 's'} done.`; }
-    else s = `Day ${daysBetween(r.start, t) + 1} of ${total}`;
-  }
-  foot.innerHTML = `<span>${esc(s)}</span><span>Saved on this device${navigator.onLine ? '' : ' · offline'}</span>`;
+  foot.textContent = navigator.onLine ? '' : 'Offline. Changes are kept on this device.';
 }
 function freshView() {
   // Views attach click handlers to the view element itself; a new element per render drops the old ones.

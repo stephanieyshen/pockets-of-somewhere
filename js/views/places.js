@@ -58,7 +58,7 @@ function renderPlaces(root, coll) {
       ${menu([all.length ? `<button class="danger" data-act="clear">Clear all ${cfg.title.toLowerCase()}</button>` : ''])}
     </div></div>
     ${list.length ? groups.map(([c, items]) => `${groups.length > 1 || !city ? `<h3>${esc(c)}</h3>` : ''}<ul class="rows">${items.sort(sorter).map((o) => rowHTML(coll, o)).join('')}</ul>`).join('') : empty('Nothing here yet')}
-    ${discoverCities.length ? `<h3 class="city-head">Find more</h3><ul class="discover">${discoverCities.map((c) => `<li><span>${esc(c)}</span> ${cfg.discover(c).map(([l, u]) => `<a href="${u}" target="_blank" rel="noopener">${l}</a>`).join('')}</li>`).join('')}</ul>` : ''}`;
+    ${discoverCities.length ? `<details class="find-more"><summary>Find more places</summary><ul class="discover">${discoverCities.map((c) => `<li><span>${esc(c)}</span> ${cfg.discover(c).map(([l, u]) => `<a href="${u}" target="_blank" rel="noopener">${l}</a>`).join('')}</li>`).join('')}</ul></details>` : ''}`;
 
   const sel = root.querySelector('[data-act=city]');
   if (sel) sel.onchange = () => { filter[coll] = sel.value; renderPlaces(root, coll); };

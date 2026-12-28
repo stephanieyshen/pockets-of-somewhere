@@ -50,8 +50,8 @@ export function render(root) {
     </div>` : ''}
     <div class="today-grid">
       <div>
-        ${todo.length ? `<h3>${before ? 'Before you go' : 'Due now'} <a class="small muted" href="#checklist">checklist</a></h3><ul class="rows compact">${todo.map(checkHTML).join('')}</ul>` : ''}
-        ${day ? dayHTML(day, idx, { nowId: nextItemId(day) }) : empty(`Nothing planned for this day. <a href="#itinerary">Open the itinerary</a>`)}
+        ${todo.length ? `<h3>${before ? 'Before you go' : 'Due now'}</h3><ul class="rows compact">${todo.map(checkHTML).join('')}</ul>` : ''}
+        ${day ? dayHTML(day, idx, { nowId: nextItemId(day), links: true }) : empty(`Nothing planned for this day. <a href="#itinerary">Open the itinerary</a>`)}
         ${food.length ? `<h3>Still to eat${city ? ` in ${esc(city)}` : ''}</h3><ul class="rows compact">${sorted(food, 'must').slice(0, 8).map((f) => `<li class="row"><span class="name">${f.must ? `<span class="star">${icon('star', 'must try')}</span>` : ''}${esc(f.name)}${f.cuisine ? `<span class="muted"> · ${esc(f.cuisine)}</span>` : ''}</span><span class="links">${placeLinks(f)}</span></li>`).join('')}</ul>` : ''}
         ${spots.length ? `<h3>Still to see${city ? ` in ${esc(city)}` : ''}</h3><ul class="rows compact">${spots.slice(0, 8).map((s) => `<li class="row"><span class="name">${esc(s.name)}${s.tags ? `<span class="muted"> · ${esc(s.tags)}</span>` : ''}</span><span class="links">${placeLinks(s, [['Maps', s.maps], ['Instagram', s.insta], ['TikTok', s.tiktok]])}</span></li>`).join('')}</ul>` : ''}
       </div>
