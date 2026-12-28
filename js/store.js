@@ -6,7 +6,7 @@ const tkey = (id) => `pos.trip.${id}`;
 const listeners = new Set();
 
 // Raised when stored trips need a one-time clean-up (see retidy in importer.js).
-export const TRIP_V = 2;
+export const TRIP_V = 3;
 export function blankTrip() {
   return { v: TRIP_V, name: '', start: '', end: '', notes: '', gmapsKey: '', aiKey: '', cityCoords: {}, hotels: [], days: [], food: [], spots: [], tickets: [], mood: [], checklist: [], advice: null };
 }

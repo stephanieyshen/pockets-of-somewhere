@@ -442,8 +442,24 @@ function setNear(day, items) {
     start = i + 1;
   });
 }
+// "Alcázar of Toledo(closed on Monday) EXTERIOR ONLY" -> title "Alcázar of Toledo", rest "closed on Monday; EXTERIOR ONLY".
+// The title ends at the first bracket, semicolon or time, or at a closing run of two or more words in capitals
+// when the name before it is not itself in capitals.
+export function splitTitle(title) {
+  const t = String(title || '').trim();
+  const caps = t.search(/\s(?=[A-Z0-9]*[A-Z]{2}[A-Z0-9]*(\s+[A-Z0-9]{2,})+[.!]?$)/);
+  const cuts = [t.search(/\(/), t.search(/;/), t.search(/\s\d{1,2}[:.]\d{2}/), caps > 0 && /[a-z]/.test(t.slice(0, caps)) ? caps : -1].filter((i) => i > 0);
+  if (!cuts.length) return { title: t, rest: '' };
+  const cut = Math.min(...cuts);
+  const head = t.slice(0, cut).replace(/[\s,:;–-]+$/, '').trim();
+  if (head.length < 3) return { title: t, rest: '' };
+  const rest = t.slice(cut).split(/[();]/).map((x) => x.replace(/^[\s,–-]+|[\s,]+$/g, '')).filter(Boolean).join('; ');
+  return { title: head, rest };
+}
+
 // Tidies one day in place. Note cells are folded into the stop before them (tasks are also returned for the
-// checklist), "(train ride)" in brackets no longer makes a place a journey, and stops get their town.
+// checklist), "(train ride)" in brackets no longer makes a place a journey, remarks leave the title for the
+// notes, and stops get their town.
 // Stops read by Claude (they carry 'place') are left as they are.
 export function tidyDay(day, tripStart = '') {
   const items = [...day.items].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
@@ -459,6 +475,7 @@ export function tidyDay(day, tripStart = '') {
       continue;
     }
     if (it.kind === 'transit' && /\(/.test(it.title) && !parseTransit(it.title, day.city)) it.kind = guessKind(it.title.replace(/\([^)]*\)?/g, ' '));
+    if (it.kind !== 'transit') { const sp = splitTitle(it.title); if (sp.rest) { it.title = sp.title; it.notes = [sp.rest, it.notes].filter(Boolean).join('\n'); } }
     kept.push(it); last = it;
   }
   const removed = day.items.length - kept.length;
