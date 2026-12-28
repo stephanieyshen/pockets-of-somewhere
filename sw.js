@@ -1,4 +1,4 @@
-const VERSION = 'pockets-v8';
+const VERSION = 'pockets-v9';
 const TILES = 'pockets-tiles';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './favicon.svg', './icon-192.png', './icon-512.png',

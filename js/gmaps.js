@@ -50,26 +50,3 @@ export async function searchPlace(text, near) {
     name: p.displayName || '', address: p.formattedAddress || '', mapsUrl: p.googleMapsURI || '', rating: p.rating ?? null,
   };
 }
-
-// a quiet, light base map in keeping with the rest of the site
-export const LIGHT_STYLE = [
-  { elementType: 'geometry', stylers: [{ color: '#f3f1ec' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#6f6b63' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#fbfaf7' }] },
-  { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
-  { featureType: 'administrative', elementType: 'geometry.stroke', stylers: [{ color: '#d8d3c8' }] },
-  { featureType: 'landscape.natural', elementType: 'geometry', stylers: [{ color: '#eeebe3' }] },
-  { featureType: 'poi', elementType: 'geometry', stylers: [{ color: '#e8e4da' }] },
-  { featureType: 'poi', elementType: 'labels.text', stylers: [{ visibility: 'off' }] },
-  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#e1e6d6' }] },
-  { featureType: 'poi.park', elementType: 'labels.text', stylers: [{ visibility: 'on' }, { color: '#7d8a6a' }] },
-  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#ffffff' }] },
-  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#e3dfd6' }] },
-  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#f6f2e8' }] },
-  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#ddd6c6' }] },
-  { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#8a857c' }] },
-  { featureType: 'transit', elementType: 'geometry', stylers: [{ color: '#e6e2d9' }] },
-  { featureType: 'transit.station', elementType: 'labels.text.fill', stylers: [{ color: '#6f6b63' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#d9e1e6' }] },
-  { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#8aa0ad' }] },
-];

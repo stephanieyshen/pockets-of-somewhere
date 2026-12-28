@@ -45,12 +45,6 @@ export function relDays(iso) {
   if (n === -1) return 'yesterday';
   return n > 0 ? `in ${n} days` : `${-n} days ago`;
 }
-export function roman(n) {
-  const map = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
-  let s = '';
-  for (const [v, r] of map) while (n >= v) { s += r; n -= v; }
-  return s || '–';
-}
 export function timeToMin(t) {
   const m = /^(\d{1,2}):(\d{2})/.exec(t || '');
   return m ? +m[1] * 60 + +m[2] : null;

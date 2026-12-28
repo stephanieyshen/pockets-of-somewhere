@@ -12,7 +12,7 @@ export function enabled() { return !!key(); }
 // Returns { text, json, content, stop, usage }.
 export async function ask(opts) {
   const k = key();
-  if (!k) throw new Error('No Claude API key. Add one under Trip.');
+  if (!k) throw new Error('No Claude API key. Add one under Settings.');
   const messages = [...opts.messages];
   const headers = {
     'content-type': 'application/json',
@@ -57,7 +57,7 @@ export async function ask(opts) {
 async function describeError(res) {
   let detail = '';
   try { const j = await res.json(); detail = j.error?.message || JSON.stringify(j); } catch { detail = await res.text().catch(() => ''); }
-  if (res.status === 401) return 'Claude rejected the API key. Check it under Trip.';
+  if (res.status === 401) return 'Claude rejected the API key. Check it under Settings.';
   if (res.status === 403) return `Not allowed: ${detail}`;
   if (res.status === 429) return 'Claude is rate limited right now. Wait a minute and try again.';
   if (res.status === 529 || res.status === 503) return 'Claude is overloaded. Try again shortly.';
