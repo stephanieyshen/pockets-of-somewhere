@@ -6,7 +6,7 @@ import * as gm from '../gmaps.js';
 import { openEditor } from '../editor.js';
 import { FIELDS } from '../schema.js';
 import { menu } from '../ui.js';
-import { locateAll, targets } from '../locate.js';
+import { locateAll, targets, recheckAll } from '../locate.js';
 
 const show = { food: true, spots: true, hotels: true };
 let M = null;        // active map adapter
@@ -128,6 +128,7 @@ export function render(root) {
         day && located >= 2 ? '<button data-act="route">Refresh the walking route</button>' : '',
         day && located >= 3 ? '<button data-act="optimize">Shortest order for this day</button>' : '',
         !day && days.some(needsRoute) ? '<button data-act="route-all">Walking times for every day</button>' : '',
+        (day ? located : days.some((d) => stopsOf(d).length)) ? `<button data-act="recheck">${day ? "Check this day's pins again" : 'Check every pin again'}</button>` : '',
         hasRoutes() ? '<button class="danger" data-act="clear-routes">Forget walking routes</button>' : '',
       ], 'More for the map')}
     </div></div>
@@ -161,6 +162,7 @@ export function render(root) {
     if (act === 'optimize') optimize(sel, note);
     if (act === 'route-all') { await routeAll((t) => { note.textContent = t; }); draw(sel); }
     if (act === 'clear-routes') { if (!confirm('Forget every fetched walking route and time? Stops stay where they are; lines go back to straight-line estimates until fetched again.')) return; forgetRoutes(); render(root); }
+    if (act === 'recheck') { await recheckAll(day ? [day] : sortedDays(), !day, note); draw(sel); }
     if (act === 'locate') { await locateAll(root.querySelector('[data-progress]'), btn); if (rootEl === root) setTimeout(() => { if (rootEl === root && document.body.contains(el)) render(root); }, 1500); }
   });
   root.querySelector('[data-act=search]').onsubmit = (e) => { e.preventDefault(); searchPlace(root, day); };
@@ -284,10 +286,10 @@ function addMenu(lat, lng, day, prefill = {}) {
     const city = day ? day.city : '';
     const extra = { address: prefill.address || '' };
     if (k === 'item') {
-      openEditor({ title: 'New stop', fields: FIELDS.item, values: { kind: 'sight', title: prefill.name || '', link: prefill.mapsUrl || '', lat, lng, ...extra }, locate: true, onSave: (v) => { day.items.push({ id: uid(), done: false, seq: nextSeq(day), ...v }); save(true); draw(day.id); } });
+      openEditor({ title: 'New stop', fields: FIELDS.item, values: { kind: 'sight', title: prefill.name || '', link: prefill.mapsUrl || '', lat, lng, ...extra }, locate: true, onSave: (v) => { day.items.push({ id: uid(), done: false, seq: nextSeq(day), pinned: true, ...v }); save(true); draw(day.id); } });
     } else {
       const values = k === 'food' ? { city, name: prefill.name || '', link: prefill.mapsUrl || '', lat, lng, ...extra } : { city, name: prefill.name || '', maps: prefill.mapsUrl || '', rating: prefill.rating ?? null, lat, lng, ...extra };
-      openEditor({ title: k === 'food' ? 'New food spot' : 'New spot', fields: k === 'food' ? FIELDS.food : FIELDS.spot, values, locate: true, onSave: (v) => { add(k, v); draw(day ? day.id : 'all'); } });
+      openEditor({ title: k === 'food' ? 'New food spot' : 'New spot', fields: k === 'food' ? FIELDS.food : FIELDS.spot, values, locate: true, onSave: (v) => { add(k, { ...v, pinned: true }); draw(day ? day.id : 'all'); } });
     }
   });
 }

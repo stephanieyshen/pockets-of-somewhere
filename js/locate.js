@@ -7,13 +7,16 @@ import { locate, queryFor, regionFor, inRegion } from './geo.js';
 // is and is left alone. Each stray comes with a box around that middle to search again in.
 // Pins dragged by hand and stops already checked once (kept) are not questioned.
 const FAR = 25e3;
+function middle(stops) {
+  const mid = (k) => { const v = stops.map((x) => x[k]).sort((a, b) => a - b), n = v.length; return n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2; };
+  return { lat: mid('lat'), lng: mid('lng') };
+}
 export function strays() {
   const out = [];
   for (const d of trip.days) {
     const stops = d.items.filter((it) => hasCoords(it) && it.kind !== 'transit');
     if (stops.length < 3) continue;
-    const mid = (k) => { const v = stops.map((x) => x[k]).sort((a, b) => a - b), n = v.length; return n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2; };
-    const c = { lat: mid('lat'), lng: mid('lng') };
+    const c = middle(stops);
     const home = trip.cityCoords[(d.city || '').trim()];
     const far = stops.filter((x) => haversine(x, c) > FAR && !(home && haversine(x, home) <= FAR));
     if (!far.length || far.length * 2 >= stops.length) continue;
@@ -23,6 +26,48 @@ export function strays() {
   return out;
 }
 const infoOf = (it, d) => (it.place ? { name: it.place, address: it.address, city: '' } : { name: cleanTitle(it.title), address: it.address, city: it.near || d.city });
+
+// Second and third things to search for when a stop's own name finds nothing: the day's city instead of the
+// day-trip town, then a place named in its notes.
+function altsOf(it, d, info) {
+  const alts = it.near && !it.place ? [{ ...info, city: d.city }] : [];
+  const hint = it.place ? '' : placeHint(it.notes);
+  if (hint) alts.push({ name: hint, address: '', city: it.near || d.city });
+  return alts;
+}
+
+// Searches again for places that already have a pin: the stops of the given days, plus food and spots when
+// asked. A pin moves only when the search now lands more than 200 m away and nearer to the middle of the
+// day's stops (the city, for food, spots and days with fewer than three stops) than it was; otherwise it
+// stays, since the same name searched under the day's city can be a different place. Pins dragged or placed
+// by hand are skipped. Ends with the check of each stop against the rest of its day.
+export async function recheckAll(days, withPlaces, progressEl) {
+  const list = [];
+  const cityOf = (c) => trip.cityCoords[(c || '').trim()] || null;
+  for (const d of days) {
+    const stops = d.items.filter((it) => hasCoords(it) && it.kind !== 'transit');
+    const ref = stops.length >= 3 ? middle(stops) : cityOf(d.city);
+    for (const it of stops) if (!it.pinned) { const info = infoOf(it, d); list.push({ o: it, info, alts: altsOf(it, d, info), near: d.city, day: d, ref }); }
+  }
+  if (withPlaces) for (const o of [...trip.food, ...trip.spots]) if (hasCoords(o) && !o.pinned) list.push({ o, info: o, alts: [], near: o.city, ref: cityOf(o.city) });
+  const moved = [];
+  try {
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i];
+      if (progressEl) progressEl.textContent = `Checking ${i + 1} of ${list.length}: ${queryFor(t.info)}`;
+      const region = regionFor(t.near);
+      let r = await locate(t.info, region);
+      for (const alt of t.alts) if (!r) r = await locate(alt, region);
+      t.o.kept = false;
+      if (r && t.ref && haversine(r, t.o) > 200 && haversine(r, t.ref) < haversine(t.o, t.ref)) { t.o.lat = r.lat; t.o.lng = r.lng; moved.push(t.o); if (t.day) for (const it of t.day.items) it.walk = null; }
+    }
+    for (const st of strays()) if (days.includes(st.day) && await recheck(st) && !moved.includes(st.o)) moved.push(st.o);
+  } catch (err) { save(true); if (progressEl) progressEl.textContent = `Stopped: ${err.message}`; return { checked: list.length, moved, stopped: true }; }
+  save(true);
+  const names = moved.map((o) => o.name || o.title);
+  if (progressEl) progressEl.textContent = `Checked ${list.length} pin${list.length === 1 ? '' : 's'}. ${names.length ? `Moved: ${names.slice(0, 8).join('; ')}${names.length > 8 ? '…' : ''}.` : 'None moved.'}`;
+  return { checked: list.length, moved };
+}
 
 // Places still to locate: those without coordinates, and those whose pin sits outside the part of the world
 // the trip happens in (a wrong geocoder hit), unless the pin was dragged there by hand. Cities come first,
@@ -35,7 +80,7 @@ export function targets() {
   for (const h of trip.hotels) if (!hasCoords(h)) out.push({ o: h, info: h, q: queryFor(h) });
   for (const f of trip.food) if (off(f, f.city)) out.push({ o: f, info: f, q: queryFor(f), near: f.city });
   for (const s of trip.spots) if (off(s, s.city)) out.push({ o: s, info: s, q: queryFor(s), near: s.city });
-  for (const d of trip.days) for (const it of d.items) if (off(it, d.city) && it.kind !== 'transit' && !('place' in it && !it.place) && !/^(drop off|check.?in|check.?out|buy ticket|may need|free time|rest)/i.test(it.title)) { const info = infoOf(it, d); const alts = it.near && !it.place ? [{ ...info, city: d.city }] : []; const hint = it.place ? '' : placeHint(it.notes); if (hint) alts.push({ name: hint, address: '', city: it.near || d.city }); out.push({ o: it, info, q: queryFor(info), near: d.city, day: d, alts }); }
+  for (const d of trip.days) for (const it of d.items) if (off(it, d.city) && it.kind !== 'transit' && !('place' in it && !it.place) && !/^(drop off|check.?in|check.?out|buy ticket|may need|free time|rest)/i.test(it.title)) { const info = infoOf(it, d); out.push({ o: it, info, q: queryFor(info), near: d.city, day: d, alts: altsOf(it, d, info) }); }
   for (const st of strays()) if (!out.some((t) => t.o === st.o)) { const info = infoOf(st.o, st.day); out.push({ ...st, info, q: queryFor(info), stray: true }); }
   return out.filter((t) => t.q);
 }
