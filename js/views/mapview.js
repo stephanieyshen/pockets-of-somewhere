@@ -1,55 +1,61 @@
-import { trip, save, add, sortedDays, dayById, nextSeq } from '../store.js';
-import { esc, roman, fmtShort, hasCoords, mapsLink, fmtDur, fmtDist, uid } from '../util.js';
+import { trip, save, add, sortedDays, sortedItems, dayById, nextSeq, findDay, hotelOn } from '../store.js';
+import { esc, fmtShort, hasCoords, mapsLink, fmtDur, fmtDist, uid, todayISO } from '../util.js';
 import { optimizeRoute, locate } from '../geo.js';
-import { dayColor, dayIndex, cachedRoute, legsOf, routeDay, routeAll, needsRoute, transitLink, stopsOf, totalWalk, hasRoutes, forgetRoutes } from '../routes.js';
+import { dayColor, cachedRoute, legsOf, routeDay, routeAll, needsRoute, transitLink, stopsOf, hasRoutes, forgetRoutes } from '../routes.js';
 import * as gm from '../gmaps.js';
 import { openEditor } from '../editor.js';
 import { FIELDS } from '../schema.js';
-import { unlocatedNote } from '../ui.js';
+import { menu } from '../ui.js';
+import { locateAll, targets } from '../locate.js';
 
 const show = { food: true, spots: true, hotels: true };
 let M = null;        // active map adapter
 let rootEl = null;
 
-function pinHTML(label, cls, color) { return `<div class="pin ${cls}"${color ? ` style="background:${color};border-color:${color}"` : ''}>${label}</div>`; }
-function pinSVG(label, cls, color) {
-  const ink = color || '#161616', bg = '#fbfaf7', acc = '#8b2e2e';
-  const fill = cls === 'day' || cls === 'hotel' ? ink : bg;
-  const stroke = cls === 'food' ? acc : ink;
-  const text = cls === 'day' || cls === 'hotel' ? bg : (cls === 'food' ? acc : ink);
-  const dash = cls === 'spot' ? ' stroke-dasharray="2 2"' : '';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="12" fill="${bg}"/><circle cx="13" cy="13" r="10.5" fill="${fill}" stroke="${stroke}" stroke-width="1"${dash}/><text x="13" y="17" text-anchor="middle" font-family="Times New Roman, serif" font-size="11" fill="${text}"${cls === 'food' ? ' font-style="italic"' : ''}>${esc(label)}</text></svg>`;
+const TYPE_COLOR = { hotel: '#23201c', food: '#d9822b', spot: '#3f7fb5' };
+function pinHTML(label, cls, color) { return `<div class="pin ${cls}"${color ? ` style="background:${color}"` : ''}>${label}</div>`; }
+function pinSVG(label, cls, color, small) {
+  const n = small ? 24 : 34, r = n / 2;
+  const fill = color || TYPE_COLOR[cls] || '#23201c';
+  const shape = cls === 'hotel' ? `<rect x="2" y="2" width="${n - 4}" height="${n - 4}" rx="7" fill="${fill}" stroke="#fff" stroke-width="2.5"/>` : `<circle cx="${r}" cy="${r}" r="${r - 2}" fill="${fill}" stroke="#fff" stroke-width="2.5"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${n}" height="${n}" viewBox="0 0 ${n} ${n}">${shape}<text x="${r}" y="${r + (small ? 3.5 : 4.5)}" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="${small ? 10 : 13}" fill="#fff">${esc(label)}</text></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 function popupHTML(o, kind) {
   const name = o.name || o.title || '';
   const lines = [`<strong>${esc(name)}</strong>`];
   if (kind) lines.push(`<span class="label">${esc(kind)}</span>`);
+  if (o.time) lines.push(esc(o.time));
   if (o.address) lines.push(esc(o.address));
   if (o.cuisine) lines.push(esc(o.cuisine));
   if (o.tags) lines.push(esc(o.tags));
   if (o.rating) lines.push(`${esc(o.rating)} ★ on Google`);
-  lines.push(`<a href="${mapsLink(o)}" target="_blank" rel="noopener">Open in Google Maps</a> <span class="small muted">(tap Save there to bookmark it)</span>`);
-  lines.push('<span class="small muted">Drag the pin to correct its position.</span>');
+  lines.push(`<a href="${mapsLink(o)}" target="_blank" rel="noopener">Open in Google Maps</a>`);
   return lines.join('<br>');
 }
 
 // ---- Leaflet adapter (no key needed) ----
 function leafletAdapter(el) {
   const map = L.map(el, { zoomControl: true, attributionControl: true });
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19, className: 'osm-light' }).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19 }).addTo(map);
   const layer = L.layerGroup().addTo(map), routes = L.layerGroup().addTo(map);
+  const marks = new Map();
   return {
     name: 'osm',
-    clear() { layer.clearLayers(); routes.clearLayers(); },
+    clear() { layer.clearLayers(); routes.clearLayers(); marks.clear(); },
     clearRoutes() { routes.clearLayers(); },
-    marker(o, label, cls, html, onDrag, color) {
-      const m = L.marker([o.lat, o.lng], { icon: L.divIcon({ className: 'pin-wrap', html: pinHTML(label, cls, color), iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12] }), draggable: true }).bindPopup(html);
+    marker(o, label, cls, html, onDrag, color, opts = {}) {
+      const size = opts.small ? 22 : 30;
+      const m = L.marker([o.lat, o.lng], { icon: L.divIcon({ className: 'pin-wrap', html: pinHTML(label, cls + (opts.small ? ' small' : ''), color), iconSize: [size, size], iconAnchor: [size / 2, size / 2], popupAnchor: [0, -size / 2 - 2] }), draggable: true, zIndexOffset: opts.small ? 0 : 500 }).bindPopup(html);
+      const name = o.name || o.title || '';
+      if (name) m.bindTooltip(esc(name), { permanent: !!opts.showName, direction: 'right', offset: [size / 2 + 2, 0], className: 'pin-label' });
       m.on('dragend', () => { const p = m.getLatLng(); onDrag(p.lat, p.lng); });
       layer.addLayer(m);
+      marks.set(o.id, m);
     },
-    line(pts, style, isRoute) { (isRoute ? routes : layer).addLayer(L.polyline(pts, { color: style.color, weight: style.weight, dashArray: style.dashed ? '3 5' : null, opacity: style.opacity ?? .9 })); },
-    fit(pts) { if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [30, 30], maxZoom: 15 }); else map.setView([20, 0], 2); },
+    line(pts, style, isRoute) { (isRoute ? routes : layer).addLayer(L.polyline(pts, { color: style.color, weight: style.weight, dashArray: style.dashed ? '4 8' : null, opacity: style.opacity ?? .9 })); },
+    fit(pts) { if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [50, 50], maxZoom: 16 }); else map.setView([20, 0], 2); },
+    focus(id) { const m = marks.get(id); if (!m) return; map.setView(m.getLatLng(), Math.max(map.getZoom(), 15)); m.openPopup(); },
     onClick(fn) { map.on('click', (e) => fn(e.latlng.lat, e.latlng.lng)); },
     popup(lat, lng, el) { const p = L.popup({ closeButton: true }).setLatLng([lat, lng]).setContent(el).openOn(map); return () => map.closePopup(p); },
     center() { const c = map.getCenter(); return { lat: c.lat, lng: c.lng }; },
@@ -60,17 +66,20 @@ function leafletAdapter(el) {
 // ---- Google Maps adapter ----
 function googleAdapter(el) {
   const g = window.google.maps;
-  const map = new g.Map(el, { center: { lat: 20, lng: 0 }, zoom: 2, styles: gm.LIGHT_STYLE, mapTypeControl: false, streetViewControl: false, fullscreenControl: true, clickableIcons: false, gestureHandling: 'greedy', backgroundColor: '#f3f1ec' });
+  const map = new g.Map(el, { center: { lat: 20, lng: 0 }, zoom: 2, mapTypeControl: false, streetViewControl: false, fullscreenControl: true, clickableIcons: false, gestureHandling: 'greedy', backgroundColor: '#f3f1ec' });
   let overlays = [], routes = [], info = null;
+  const marks = new Map();
   const drop = (arr) => { for (const o of arr) o.setMap(null); arr.length = 0; };
   return {
     name: 'google',
-    clear() { drop(overlays); drop(routes); if (info) info.close(); },
+    clear() { drop(overlays); drop(routes); marks.clear(); if (info) info.close(); },
     clearRoutes() { drop(routes); },
-    marker(o, label, cls, html, onDrag, color) {
-      const m = new g.Marker({ position: { lat: o.lat, lng: o.lng }, map, draggable: true, icon: { url: pinSVG(label, cls, color), anchor: new g.Point(13, 13), scaledSize: new g.Size(26, 26) }, title: o.name || o.title || '' });
+    marker(o, label, cls, html, onDrag, color, opts = {}) {
+      const n = opts.small ? 24 : 34;
+      const m = new g.Marker({ position: { lat: o.lat, lng: o.lng }, map, draggable: true, zIndex: opts.small ? 1 : 500, icon: { url: pinSVG(label, cls, color, opts.small), anchor: new g.Point(n / 2, n / 2), scaledSize: new g.Size(n, n) }, title: o.name || o.title || '' });
       m.addListener('click', () => { if (info) info.close(); info = new g.InfoWindow({ content: `<div class="gm-popup">${html}</div>` }); info.open({ map, anchor: m }); });
       m.addListener('dragend', () => { const p = m.getPosition(); onDrag(p.lat(), p.lng()); });
+      marks.set(o.id, m);
       overlays.push(m);
     },
     line(pts, style, isRoute) {
@@ -82,9 +91,10 @@ function googleAdapter(el) {
     fit(pts) {
       if (!pts.length) { map.setCenter({ lat: 20, lng: 0 }); map.setZoom(2); return; }
       const b = new g.LatLngBounds(); for (const [lat, lng] of pts) b.extend({ lat, lng });
-      map.fitBounds(b, 30);
-      g.event.addListenerOnce(map, 'idle', () => { if (map.getZoom() > 15) map.setZoom(15); });
+      map.fitBounds(b, 50);
+      g.event.addListenerOnce(map, 'idle', () => { if (map.getZoom() > 16) map.setZoom(16); });
     },
+    focus(id) { const m = marks.get(id); if (!m) return; map.panTo(m.getPosition()); if (map.getZoom() < 15) map.setZoom(15); g.event.trigger(m, 'click'); },
     onClick(fn) { map.addListener('click', (e) => fn(e.latLng.lat(), e.latLng.lng())); },
     popup(lat, lng, el) { if (info) info.close(); info = new g.InfoWindow({ content: el, position: { lat, lng } }); info.open({ map }); return () => info.close(); },
     center() { const c = map.getCenter(); return { lat: c.lat(), lng: c.lng() }; },
@@ -92,106 +102,155 @@ function googleAdapter(el) {
   };
 }
 
+const dayName = (d, i) => `Day ${i + 1}${d.date ? ` · ${fmtShort(d.date)}` : ''}${d.city ? ` · ${d.city}` : ''}`;
+
+// With no day in the address the map opens on today's day when the trip is under way, otherwise on the whole trip.
+function selection() {
+  const part = location.hash.split('/')[1];
+  if (part) return dayById(part) ? part : 'all';
+  const d = findDay(todayISO());
+  return d && stopsOf(d).length ? d.id : 'all';
+}
+
 export function render(root) {
   rootEl = root;
-  const sel = (location.hash.split('/')[1] || 'all');
+  const sel = selection();
   const days = sortedDays();
   const day = dayById(sel);
-  const everything = [...trip.hotels, ...trip.food, ...trip.spots, ...trip.days.flatMap((d) => d.items.filter((i) => i.kind !== 'transit'))];
-  const missing = everything.filter((o) => !hasCoords(o)).length;
+  const missing = targets().filter((t) => t.o).length;
   const located = day ? stopsOf(day).length : 0;
   const useGoogle = gm.enabled();
-  root.innerHTML = `<div class="section-head"><h2>Map</h2><div class="toolbar small">
-      <select data-act="day" aria-label="day"><option value="all">Everything</option>${days.map((d, i) => `<option value="${d.id}" ${d.id === sel ? 'selected' : ''}>${roman(i + 1)} · ${d.date ? fmtShort(d.date) : 'undated'}${d.city ? ` · ${esc(d.city)}` : ''}</option>`).join('')}</select>
-      <label><input type="checkbox" class="check" data-layer="hotels" ${show.hotels ? 'checked' : ''}> stays</label>
-      <label><input type="checkbox" class="check" data-layer="food" ${show.food ? 'checked' : ''}> food</label>
-      <label><input type="checkbox" class="check" data-layer="spots" ${show.spots ? 'checked' : ''}> spots</label>
-      ${day && located >= 2 ? `<button class="btn quiet" data-act="route">${cachedRoute(day) ? 'Redo walking route' : 'Walking route'}</button>` : ''}
-      ${day && located >= 3 ? '<button class="btn quiet" data-act="optimize">Optimise order</button>' : ''}
-      ${!day && days.some(needsRoute) ? '<button class="btn quiet" data-act="route-all">Walking times for every day</button>' : ''}
-      ${hasRoutes() ? '<button class="btn danger" data-act="clear-routes" aria-label="Clear all fetched walking routes">Clear all</button>' : ''}
-      <span class="muted small" data-route-note></span>
-      ${unlocatedNote(missing)}
+  const chip = (k, label) => `<label class="chip-toggle${show[k] ? ' on' : ''}"><input type="checkbox" data-layer="${k}" ${show[k] ? 'checked' : ''}><span class="dot" style="background:${show[k] ? TYPE_COLOR[k === 'hotels' ? 'hotel' : k === 'spots' ? 'spot' : 'food'] : ''}"></span>${label}</label>`;
+  root.innerHTML = `<div class="section-head"><h2>Map</h2><div class="toolbar">
+      ${chip('hotels', 'Stays')}${chip('food', 'Food')}${chip('spots', 'Spots')}
+      ${menu([
+        day && located >= 2 ? '<button data-act="route">Refresh the walking route</button>' : '',
+        day && located >= 3 ? '<button data-act="optimize">Shortest order for this day</button>' : '',
+        !day && days.some(needsRoute) ? '<button data-act="route-all">Walking times for every day</button>' : '',
+        hasRoutes() ? '<button class="danger" data-act="clear-routes">Forget walking routes</button>' : '',
+      ], 'More for the map')}
     </div></div>
-    <form class="map-search" data-act="search"><input type="search" name="q" placeholder="${useGoogle ? 'Search Google Maps for a place to pin…' : 'Search for a place to pin…'}" autocomplete="off"><button class="btn quiet" type="submit">Find</button><span class="muted small" data-search-hint></span></form>
-    <div class="map-wrap"><div id="map"></div></div>
-    <div class="map-legend" data-legend></div>
-    <p class="map-hint" data-map-note><span data-provider>${useGoogle ? 'Google Maps.' : gm.key() ? '' : 'OpenStreetMap. Add a Google Maps key under <a href="#trip">Settings</a> to use Google instead.'}</span> Tap anywhere on the map to drop a pin as a spot, a food place${day ? ' or a stop on this day' : ''}. Pins can be dragged. Each day has its own colour; numbered pins follow the day's order. A dashed line joins stops as the crow flies until the walking route has been fetched, then the solid line follows the streets and the times below are real. “Optimise order” reorders a day's stops into the shortest walk, keeping the first and last fixed. Every pin opens its place in Google Maps, where one tap on Save bookmarks it to your account.</p>`;
+    ${days.length ? `<div class="day-strip"><a class="day-chip${day ? '' : ' current'}" href="#map/all"><b>All days</b>whole trip</a>${days.map((d, i) => `<a class="day-chip${d.id === sel ? ' current' : ''}" href="#map/${d.id}"><b><span class="swatch" style="background:${dayColor(i)}"></span>Day ${i + 1}</b>${d.date ? esc(fmtShort(d.date)) : 'undated'}${d.city ? ` · ${esc(d.city)}` : ''}</a>`).join('')}</div>` : ''}
+    ${missing ? `<div class="map-banner"><span>${missing} place${missing === 1 ? ' is' : 's are'} not on the map yet.</span><button class="btn" data-act="locate">Locate ${missing === 1 ? 'it' : 'them'}</button><span class="muted small" data-progress></span></div>` : ''}
+    <div class="map-layout"><div class="map-wrap"><div id="map-canvas"></div></div>
+      <aside class="map-side"><form class="map-search" data-act="search"><input type="search" name="q" placeholder="Search for a place to add…" autocomplete="off" aria-label="Search for a place"></form><div class="muted small" data-search-hint></div><div class="map-list" data-list></div></aside></div>
+    <p class="map-hint"><span data-route-note></span> <span data-provider></span> Tap the map to add a place there. Drag a pin to correct its position.</p>`;
 
+  const cur = root.querySelector('.day-strip .current');
+  if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
   if (M) { try { M.destroy(); } catch {} M = null; }
-  const el = root.querySelector('#map');
-  const start = (adapter) => { M = adapter; draw(sel); M.onClick((lat, lng) => dropPin(lat, lng, day)); };
+  const el = root.querySelector("#map-canvas");
+  const start = (adapter) => { M = adapter; draw(sel); M.onClick((lat, lng) => dropPin(lat, lng, day)); autoRoute(sel); };
   if (useGoogle) {
-    el.innerHTML = '<p class="empty" style="padding:1rem">Loading Google Maps…</p>';
+    el.innerHTML = '<p class="muted" style="padding:1rem">Loading Google Maps…</p>';
     gm.load().then(() => { if (rootEl !== root || !document.body.contains(el)) return; el.innerHTML = ''; start(googleAdapter(el)); })
-      .catch(() => { el.innerHTML = ''; root.querySelector('[data-provider]').innerHTML = '<span class="star">Google Maps could not load (offline?), so this is OpenStreetMap.</span>'; start(leafletAdapter(el)); });
+      .catch(() => { el.innerHTML = ''; root.querySelector('[data-provider]').innerHTML = '<span class="star">Google Maps could not load, so this is OpenStreetMap.</span>'; start(leafletAdapter(el)); });
   } else start(leafletAdapter(el));
   window.addEventListener('pos:gmaps-failed', () => { if (rootEl === root && M && M.name === 'google') { M.destroy(); root.querySelector('[data-provider]').innerHTML = `<span class="star">${esc(gm.failed)}</span> Showing OpenStreetMap instead.`; start(leafletAdapter(el)); } }, { once: true });
 
-  root.querySelector('[data-act=day]').onchange = (e) => { location.hash = e.target.value === 'all' ? '#map' : `#map/${e.target.value}`; };
-  root.querySelectorAll('[data-layer]').forEach((cb) => { cb.onchange = () => { show[cb.dataset.layer] = cb.checked; draw(sel); }; });
-  const rb = root.querySelector('[data-act=route]');
-  if (rb) rb.onclick = () => drawRoute(sel, rb);
-  const ob = root.querySelector('[data-act=optimize]');
-  if (ob) ob.onclick = () => optimize(sel, ob);
-  const ab = root.querySelector('[data-act=route-all]');
-  if (ab) ab.onclick = async () => { ab.disabled = true; const note = root.querySelector('[data-route-note]'); await routeAll((t) => { note.textContent = t; }); ab.remove(); draw(sel); };
-  const fb = root.querySelector('[data-act=clear-routes]');
-  if (fb) fb.onclick = () => { if (!confirm('Forget every fetched walking route and time? Stops stay where they are; lines go back to straight-line estimates until fetched again.')) return; forgetRoutes(); render(root); };
+  root.querySelectorAll('[data-layer]').forEach((cb) => { cb.onchange = () => { show[cb.dataset.layer] = cb.checked; render(root); }; });
+  const note = root.querySelector('[data-route-note]');
+  root.addEventListener('click', async (e) => {
+    const stop = e.target.closest('[data-focus]');
+    if (stop && M) { M.focus(stop.dataset.focus); if (window.innerWidth <= 760) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    if (act === 'route') drawRoute(sel, note);
+    if (act === 'optimize') optimize(sel, note);
+    if (act === 'route-all') { await routeAll((t) => { note.textContent = t; }); draw(sel); }
+    if (act === 'clear-routes') { if (!confirm('Forget every fetched walking route and time? Stops stay where they are; lines go back to straight-line estimates until fetched again.')) return; forgetRoutes(); render(root); }
+    if (act === 'locate') { await locateAll(root.querySelector('[data-progress]'), btn); if (rootEl === root) setTimeout(() => { if (rootEl === root && document.body.contains(el)) render(root); }, 1500); }
+  });
   root.querySelector('[data-act=search]').onsubmit = (e) => { e.preventDefault(); searchPlace(root, day); };
+}
+
+// A day's street route is fetched once when the day is first shown, so the line follows streets without a button.
+async function autoRoute(sel) {
+  const d = dayById(sel);
+  if (!d || !needsRoute(d) || !navigator.onLine) return;
+  const adapter = M;
+  try { await routeDay(d); if (M === adapter && rootEl && document.body.contains(rootEl)) draw(sel, false); } catch {}
 }
 
 function invalidateWalks(o) {
   for (const d of trip.days) for (const it of d.items) if (it === o || (it.walk && it.walk.from === o.id)) it.walk = null;
 }
 
-function draw(sel) {
-  if (!M) return;
-  M.clear();
-  const pts = [];
-  const put = (o, label, cls, kind, color) => {
-    M.marker(o, label, cls, popupHTML(o, kind), (lat, lng) => { o.lat = +lat.toFixed(6); o.lng = +lng.toFixed(6); invalidateWalks(o); save(true); draw(sel); }, color);
-    pts.push([o.lat, o.lng]);
-  };
-  if (show.hotels) for (const h of trip.hotels.filter(hasCoords)) put(h, 'H', 'hotel', 'stay');
-  if (show.food) for (const f of trip.food.filter(hasCoords)) put(f, 'f', 'food', f.tried ? 'food · tried' : 'food');
-  if (show.spots) for (const s of trip.spots.filter(hasCoords)) put(s, 's', 'spot', s.visited ? 'spot · visited' : 'spot');
+const sameCity = (o, city) => !city || !o.city || o.city.trim().toLowerCase() === city.trim().toLowerCase();
+
+// What the current view shows: the day's own stops, stay and same-city places, or everything.
+function visible(sel) {
   const all = sortedDays();
-  const days = sel === 'all' ? all : [dayById(sel)].filter(Boolean);
-  for (const d of days) {
-    const i = all.indexOf(d);
-    const color = dayColor(i);
-    const items = stopsOf(d);
-    const label = `${roman(i + 1)}${d.date ? ` · ${fmtShort(d.date)}` : ''}`;
-    items.forEach((it, k) => put(it, String(k + 1), 'day', label, color));
-    if (items.length > 1) {
-      const r = cachedRoute(d);
-      if (r) M.line(r.line, { color, weight: 2.5, opacity: .85 }, false);
-      else M.line(items.map((p) => [p.lat, p.lng]), { color, weight: 1.2, dashed: true }, false);
-    }
-  }
-  M.fit(pts);
-  legend(sel, all, days);
+  const day = dayById(sel);
+  const night = day ? hotelOn(day.date) : null;
+  return {
+    all, day,
+    days: day ? [day] : all,
+    hotels: !show.hotels ? [] : trip.hotels.filter((h) => !day || h === night || sameCity(h, day.city) && !night),
+    food: !show.food ? [] : trip.food.filter((f) => !day || sameCity(f, day.city)),
+    spots: !show.spots ? [] : trip.spots.filter((x) => !day || sameCity(x, day.city)),
+  };
 }
 
-function legend(sel, all, days) {
-  const el = rootEl && rootEl.querySelector('[data-legend]');
-  if (!el) return;
-  if (sel === 'all') {
-    const rows = all.filter((d) => stopsOf(d).length).map((d) => {
-      const i = all.indexOf(d);
-      const n = stopsOf(d).length;
-      const s = totalWalk(d);
-      return `<a class="legend-day" href="#map/${d.id}"><span class="swatch" style="background:${dayColor(i)}"></span>${roman(i + 1)}${d.date ? ` · ${esc(fmtShort(d.date))}` : ''}${d.city ? ` · ${esc(d.city)}` : ''} <span class="muted">${n} stop${n === 1 ? '' : 's'}${s ? `, ${fmtDur(s)} on foot${cachedRoute(d) ? '' : ' est.'}` : ''}</span></a>`;
-    });
-    el.innerHTML = rows.join('');
-    return;
+function draw(sel, refit = true) {
+  if (!M) return;
+  M.clear();
+  const v = visible(sel);
+  const main = [], side = [];
+  const put = (o, label, cls, kind, color, opts = {}) => {
+    M.marker(o, label, cls, popupHTML(o, kind), (lat, lng) => { o.lat = +lat.toFixed(6); o.lng = +lng.toFixed(6); invalidateWalks(o); save(true); draw(sel, false); }, color, opts);
+    (opts.small ? side : main).push([o.lat, o.lng]);
+  };
+  for (const f of v.food.filter(hasCoords)) put(f, 'F', 'food', f.tried ? 'food · tried' : 'food', null, { small: true });
+  for (const x of v.spots.filter(hasCoords)) put(x, 'S', 'spot', x.visited ? 'spot · visited' : 'spot', null, { small: true });
+  for (const h of v.hotels.filter(hasCoords)) put(h, 'H', 'hotel', 'stay', null, { showName: !!v.day });
+  for (const d of v.days) {
+    const i = v.all.indexOf(d);
+    const color = dayColor(i);
+    const items = stopsOf(d);
+    items.forEach((it, k) => put(it, String(k + 1), 'stop', dayName(d, i), color, { showName: !!v.day && items.length <= 14 }));
+    if (items.length > 1) {
+      const r = cachedRoute(d);
+      if (r) M.line(r.line, { color, weight: 4, opacity: .8 }, false);
+      else M.line(items.map((p) => [p.lat, p.lng]), { color, weight: 2.5, dashed: true }, false);
+    }
   }
-  const d = days[0];
-  if (!d) { el.innerHTML = ''; return; }
-  const legs = legsOf(d);
-  const i = all.indexOf(d);
-  el.innerHTML = legs.length ? `<ol class="legs"><li class="legs-head"><span class="swatch" style="background:${dayColor(i)}"></span>${fmtDur(legs.reduce((n, l) => n + l.s, 0))} on foot in total${legs.every((l) => l.routed) ? '' : ' (straight-line estimate until the walking route is fetched)'}</li>${legs.map((l, k) => `<li><span class="leg-n">${k + 1} → ${k + 2}</span><span class="leg-names">${esc(l.from.title)} to ${esc(l.to.title)}</span><span class="leg-time">${fmtDur(l.s)}, ${fmtDist(l.m)}${l.long ? ` · <a href="${transitLink(l.from, l.to)}" target="_blank" rel="noopener">long walk, transit?</a>` : ''}</span></li>`).join('')}</ol>` : '';
+  if (refit) M.fit(main.length ? main : side);
+  list(v);
+}
+
+function list(v) {
+  const el = rootEl && rootEl.querySelector('[data-list]');
+  if (!el) return;
+  const row = (o, dot, sub) => `<button class="stop${hasCoords(o) ? '' : ' off'}" ${hasCoords(o) ? `data-focus="${o.id}"` : 'disabled'}>${dot}<span>${esc(o.name || o.title || '')}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
+  const dot = (label, color, cls = '') => `<span class="dot-pin ${cls}"${color ? ` style="background:${color}"` : ''}>${label}</span>`;
+  const out = [];
+  for (const d of v.days) {
+    const i = v.all.indexOf(d);
+    const color = dayColor(i);
+    const items = sortedItems(d);
+    if (!v.day && !items.length) continue;
+    out.push(`<h4>${v.day ? esc(dayName(d, i)) : `<a href="#map/${d.id}">${esc(dayName(d, i))}</a>`}</h4>`);
+    const legs = legsOf(d);
+    if (legs.length) out.push(`<div class="total">${legs.every((l) => l.routed) ? '' : 'About '}${fmtDur(legs.reduce((n, l) => n + l.s, 0))} of walking</div>`);
+    let n = 0;
+    for (const it of items) {
+      const on = hasCoords(it) && it.kind !== 'transit';
+      if (on) {
+        const leg = legs.find((l) => l.to === it);
+        if (leg && v.day) out.push(`<div class="leg">${leg.routed ? '' : 'about '}${fmtDur(leg.s)} walk · ${fmtDist(leg.m)}${leg.long ? ` · <a href="${transitLink(leg.from, leg.to)}" target="_blank" rel="noopener">transit</a>` : ''}</div>`);
+        n++;
+        out.push(row(it, dot(n, color), esc(it.time || '')));
+      } else if (v.day) out.push(row({ title: it.title }, dot('–', null, 'none'), it.kind === 'transit' ? esc(it.time || 'travel') : 'not on the map'));
+    }
+    if (v.day && !items.length) out.push('<div class="total">No stops on this day yet.</div>');
+  }
+  const group = (title, arr, label, cls) => { if (arr.length) out.push(`<h4>${title}</h4>`, ...arr.map((o) => row(o, dot(label, TYPE_COLOR[cls]), hasCoords(o) ? esc(o.city || '') : 'not on the map'))); };
+  group('Stays', v.hotels, 'H', 'hotel');
+  group('Food', v.food, 'F', 'food');
+  group('Spots', v.spots, 'S', 'spot');
+  el.innerHTML = out.join('') || '<div class="total">Nothing to show yet. Add stops to the itinerary or search for a place.</div>';
 }
 
 function addMenu(lat, lng, day, prefill = {}) {
@@ -233,26 +292,24 @@ async function searchPlace(root, day) {
   } catch (e) { hint.textContent = 'Search failed.'; }
 }
 
-async function drawRoute(sel, btn) {
+async function drawRoute(sel, note) {
   const d = dayById(sel);
   if (!d || !M) return;
-  if (stopsOf(d).length < 2) { btn.textContent = 'Needs two located stops'; return; }
-  btn.textContent = 'Routing…';
+  note.textContent = 'Working out the walking route…';
   try {
     const r = await routeDay(d);
     draw(sel);
-    btn.textContent = `${fmtDur(r.s)} on foot, ${fmtDist(r.m)} in total`;
-  } catch { btn.textContent = 'Router unavailable'; }
+    note.textContent = `${fmtDur(r.s)} on foot, ${fmtDist(r.m)} in total.`;
+  } catch { note.textContent = 'The router is unavailable right now.'; }
 }
 
-async function optimize(sel, btn) {
+async function optimize(sel, note) {
   const d = dayById(sel);
   if (!d || !M) return;
   const located = stopsOf(d);
-  if (located.length < 3) { btn.textContent = 'Needs three located stops'; return; }
   const timed = located.filter((it) => it.time).length;
   if (!confirm(`Reorder ${located.length} stops into the shortest walk? The first and last stop stay where they are.${timed ? ` ${timed} of them have times, which are kept as written, so check any ticketed entries afterwards.` : ''}`)) return;
-  btn.textContent = 'Working…';
+  note.textContent = 'Working out the shortest order…';
   try {
     const r = await optimizeRoute(located);
     const before = located.map((p) => p.seq).sort((a, b) => a - b);
@@ -261,6 +318,6 @@ async function optimize(sel, btn) {
     save(true);
     try { await routeDay(d); } catch {}
     draw(sel);
-    btn.textContent = `Reordered: ${fmtDur(r.s)} on foot, ${fmtDist(r.m)}`;
-  } catch { btn.textContent = 'Router unavailable'; }
+    note.textContent = `Reordered: ${fmtDur(r.s)} on foot, ${fmtDist(r.m)}.`;
+  } catch { note.textContent = 'The router is unavailable right now.'; }
 }

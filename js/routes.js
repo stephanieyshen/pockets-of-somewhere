@@ -4,7 +4,7 @@ import { trip, save, sortedDays, sortedItems, currentId } from './store.js';
 import { hasCoords, haversine, fmtDur } from './util.js';
 import { walkRoute } from './geo.js';
 
-export const DAY_COLORS = ['#8b2e2e', '#2f4a6b', '#5d6b3a', '#a2742a', '#6b3a5e', '#2f6b66', '#a24e2a', '#4f5b66', '#7a7a3a', '#a25a6b', '#3f5e8a', '#6b4a2f'];
+export const DAY_COLORS = ['#c0392b', '#2c6fb3', '#3d8b4f', '#d08a1d', '#8e44ad', '#1a9a8e', '#d35f2a', '#566573', '#a3a01f', '#c2457b', '#34609b', '#7d5a3c'];
 export function dayColor(i) { return DAY_COLORS[((i % DAY_COLORS.length) + DAY_COLORS.length) % DAY_COLORS.length]; }
 export function dayIndex(day) { return sortedDays().findIndex((d) => d.id === day.id); }
 
