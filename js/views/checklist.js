@@ -2,7 +2,7 @@ import { trip, save, add, update, remove, tripDates } from '../store.js';
 import { esc, fmtShort, relDays, todayISO, addDays, daysBetween, uid } from '../util.js';
 import { openEditor } from '../editor.js';
 import { FIELDS, GROUPS } from '../schema.js';
-import { notesHTML, empty } from '../ui.js';
+import { notesHTML, empty, menu } from '../ui.js';
 
 let hideDone = false;
 
@@ -20,8 +20,8 @@ export function itemHTML(c) {
   const late = c.due && !c.done && c.due < t;
   const soon = c.due && !c.done && c.due >= t && daysBetween(t, c.due) <= 2;
   return `<li class="row check-row${c.done ? ' done' : ''}${late ? ' late' : ''}" data-id="${c.id}">
-    <span class="name"><input type="checkbox" class="check" data-act="toggle" ${c.done ? 'checked' : ''} aria-label="done"> <span>${esc(c.text)}</span></span>
-    <span class="actions">${c.due ? `<span class="due${late ? ' star' : soon ? ' ital' : ''}">${late ? 'overdue, ' : ''}${esc(fmtShort(c.due))}</span>` : ''}<button data-act="edit">edit</button></span>
+    <span class="name"><input type="checkbox" class="check" data-act="toggle" ${c.done ? 'checked' : ''} aria-label="done"> <span class="text" data-act="edit" title="Edit">${esc(c.text)}</span></span>
+    <span class="actions">${c.due ? `<span class="due${late ? ' star' : soon ? ' ital' : ''}">${late ? 'overdue, ' : ''}${esc(fmtShort(c.due))}</span>` : ''}</span>
     ${c.notes ? notesHTML(c.notes) : ''}
   </li>`;
 }
@@ -38,14 +38,16 @@ export function render(root) {
   if (other.length) groups.push(['Other', other]);
   root.innerHTML = `<div class="section-head"><h2>Checklist <span class="muted small">${list.length ? `${done} of ${list.length} done` : ''}${countdown ? ` · ${countdown}` : ''}</span></h2>
     <div class="toolbar small">
-      <button class="btn" data-act="add">Add</button>
-      ${list.length ? '<button class="btn danger" data-act="clear" aria-label="Clear all checklist items">Clear all</button>' : ''}
-      ${unconfirmed ? `<button class="btn quiet" data-act="seed-bookings">Add ${unconfirmed} booking${unconfirmed === 1 ? '' : 's'} still to confirm</button>` : ''}
-      ${list.some((c) => c.group === 'Packing') ? '' : '<button class="btn quiet" data-act="seed-packing">Add packing basics</button>'}
-      ${list.some((c) => c.group === 'Before leaving') ? '' : '<button class="btn quiet" data-act="seed-before">Add before-leaving basics</button>'}
-      <label><input type="checkbox" class="check" data-act="hide" ${hideDone ? 'checked' : ''}> hide done</label>
+      <button class="btn" data-act="add">Add an item</button>
+      ${menu([
+        unconfirmed ? `<button data-act="seed-bookings">Add ${unconfirmed} booking${unconfirmed === 1 ? '' : 's'} still to confirm</button>` : '',
+        list.some((c) => c.group === 'Packing') ? '' : '<button data-act="seed-packing">Add packing basics</button>',
+        list.some((c) => c.group === 'Before leaving') ? '' : '<button data-act="seed-before">Add before-leaving basics</button>',
+        done ? `<button data-act="hide">${hideDone ? 'Show' : 'Hide'} done items</button>` : '',
+        list.length ? '<button class="danger" data-act="clear">Clear the checklist</button>' : '',
+      ])}
     </div></div>
-    ${list.length ? groups.filter(([, items]) => items.length).map(([g, items]) => `<h3>${esc(g)} <span class="muted small">${items.filter((c) => c.done).length} of ${items.length}</span></h3><ul class="rows">${items.map(itemHTML).join('')}</ul>`).join('') : empty('Nothing on the list yet. Add booking reminders from your tickets and stays, or the packing basics, then edit them to taste.')}`;
+    ${list.length ? groups.filter(([, items]) => items.length).map(([g, items]) => `<h3>${esc(g)} <span class="muted small">${items.filter((c) => c.done).length} of ${items.length}</span></h3><ul class="rows">${items.map(itemHTML).join('')}</ul>`).join('') : empty('Nothing on the list yet. The ⋯ menu adds booking reminders and packing basics in one go.')}`;
 
   bind(root);
 }
@@ -58,7 +60,7 @@ export function bind(root) {
     const row = el.closest('[data-id]');
     const c = row ? trip.checklist.find((x) => x.id === row.dataset.id) : null;
     if (act === 'toggle' && c) { c.done = el.checked; c.doneAt = el.checked ? todayISO() : ''; save(); }
-    else if (act === 'hide') { hideDone = el.checked; render(root); }
+    else if (act === 'hide') { hideDone = !hideDone; save(); }
     else if (act === 'add') edit(null);
     else if (act === 'clear') {
       if (!trip.checklist.length || !confirm(`Remove all ${trip.checklist.length} checklist item${trip.checklist.length === 1 ? '' : 's'}? Nothing else is affected.`)) return;

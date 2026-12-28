@@ -78,6 +78,10 @@ onChange(() => {
   renderFoot();
   if (current() !== 'map') { const y = window.scrollY; routes[current()].render(freshView()); window.scrollTo(0, y); }
 });
+// Menus close when one of their entries is used or when the click lands anywhere else.
+document.addEventListener('click', (e) => {
+  for (const m of document.querySelectorAll('details.menu[open]')) if (!m.contains(e.target) || e.target.closest('.menu-list')) m.removeAttribute('open');
+});
 window.addEventListener('online', renderFoot);
 window.addEventListener('offline', renderFoot);
 

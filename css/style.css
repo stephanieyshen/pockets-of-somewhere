@@ -32,6 +32,7 @@ button:disabled { color: var(--muted); cursor: default; }
 .small { font-size: .88rem; }
 .ital { font-style: italic; }
 .star { color: var(--accent); }
+.name .star { margin-right: .3rem; }
 .conf { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .8rem; background: var(--rule-soft); border-radius: 5px; padding: .05rem .35rem; }
 .spacer { flex: 1; }
 hr { border: 0; border-top: 1px solid var(--rule); }

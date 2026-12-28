@@ -11,9 +11,14 @@ export function notesHTML(text) {
 }
 export function empty(text) { return `<p class="empty">${text}</p>`; }
 export function unlocatedNote(count) {
-  return count ? `<span class="muted small">${count} place${count === 1 ? '' : 's'} without coordinates. <a href="#trip">Locate them</a>.</span>` : '';
+  return count ? `<span class="muted small">${count} not on the map yet. <a href="#map">Locate</a></span>` : '';
 }
 export function cityOptions(cities, current, allLabel = 'All cities') {
   return `<option value="">${allLabel}</option>` + cities.map((c) => `<option value="${esc(c)}" ${c === current ? 'selected' : ''}>${esc(c)}</option>`).join('');
 }
 export function missingCoords(list) { return list.filter((o) => !hasCoords(o)).length; }
+// A "more" button that opens a small list of secondary actions. Entries are HTML strings; falsy ones are skipped.
+export function menu(entries, label = 'More actions') {
+  const list = entries.filter(Boolean);
+  return list.length ? `<details class="menu"><summary aria-label="${label}" title="${label}">⋯</summary><div class="menu-list">${list.join('')}</div></details>` : '';
+}

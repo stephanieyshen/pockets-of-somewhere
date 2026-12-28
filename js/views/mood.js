@@ -3,7 +3,7 @@ import { esc, uid } from '../util.js';
 import { openEditor } from '../editor.js';
 import { FIELDS } from '../schema.js';
 import { putBlob, getBlob, delBlob } from '../idb.js';
-import { empty } from '../ui.js';
+import { empty, menu } from '../ui.js';
 
 const urls = new Map();
 
@@ -21,16 +21,13 @@ async function srcFor(m) {
 export function render(root) {
   const list = trip.mood;
   root.innerHTML = `<div class="section-head"><h2>Moodboard</h2><div class="toolbar small">
-      <button class="btn" data-act="add-url">Add image link</button>
-      <label class="btn quiet">Upload photos<input type="file" accept="image/*" multiple hidden data-act="upload"></label>
-      <button class="btn quiet" data-act="add-note">Add a note</button>
-      ${list.length ? '<button class="btn danger" data-act="clear" aria-label="Clear the whole moodboard">Clear all</button>' : ''}
+      <label class="btn">Upload photos<input type="file" accept="image/*" multiple hidden data-act="upload"></label>
+      ${menu(['<button data-act="add-url">Add an image by link</button>', '<button data-act="add-note">Pin a note</button>', list.length ? '<button class="danger" data-act="clear">Clear the moodboard</button>' : ''])}
     </div></div>
     ${list.length ? `<div class="mood">${list.map((m) => m.text
-      ? `<figure data-id="${m.id}"><div class="note">${esc(m.text)}</div><figcaption><span></span><button data-act="edit">edit</button></figcaption></figure>`
-      : `<figure data-id="${m.id}"><img alt="${esc(m.caption || '')}" loading="lazy"><figcaption><span>${esc(m.caption || '')}</span><button data-act="edit">edit</button></figcaption></figure>`).join('')}</div>`
-      : empty('Paste image links, upload photos, or pin a line of text. Uploaded photos stay on this device only; links travel with the share link.')}
-    <p class="small muted">Tip: on Instagram or Pinterest, long-press an image and copy its address, then add it here.</p>`;
+      ? `<figure data-id="${m.id}" data-act="edit" title="Edit"><div class="note">${esc(m.text)}</div></figure>`
+      : `<figure data-id="${m.id}" data-act="edit" title="Edit"><img alt="${esc(m.caption || '')}" loading="lazy">${m.caption ? `<figcaption><span>${esc(m.caption)}</span></figcaption>` : ''}</figure>`).join('')}</div>`
+      : empty('Upload photos, or use the ⋯ menu to add an image by link or pin a line of text. Uploaded photos stay on this device only.')}`;
 
   root.querySelectorAll('figure img').forEach(async (img) => {
     const m = trip.mood.find((x) => x.id === img.closest('figure').dataset.id);
@@ -39,8 +36,8 @@ export function render(root) {
   });
 
   root.addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-act]');
-    if (!btn) return;
+    const btn = e.target.closest('[data-act]');
+    if (!btn || btn.dataset.act === 'upload') return;
     const fig = btn.closest('[data-id]');
     const m = fig ? trip.mood.find((x) => x.id === fig.dataset.id) : null;
     const act = btn.dataset.act;

@@ -1,8 +1,8 @@
 import { trip, save, add, update, remove, cities, sortedDays, nextSeq } from '../store.js';
-import { esc, groupBy, hasCoords, fmtShort, uid, roman } from '../util.js';
+import { esc, groupBy, hasCoords, fmtShort, uid } from '../util.js';
 import { openEditor } from '../editor.js';
 import { FIELDS } from '../schema.js';
-import { placeLinks, notesHTML, empty, cityOptions, unlocatedNote } from '../ui.js';
+import { placeLinks, notesHTML, empty, cityOptions, unlocatedNote, menu } from '../ui.js';
 
 const filter = { food: '', spots: '' };
 
@@ -30,8 +30,8 @@ function rowHTML(coll, o) {
   const meta = [o.cuisine, o.tags, o.rating != null && o.rating !== '' ? `${o.rating} ★` : '', o.address].filter(Boolean).map(esc).join(' · ');
   const links = coll === 'spots' ? placeLinks(o, [['Google Maps', o.maps], ['Instagram', o.insta], ['TikTok', o.tiktok]]) : placeLinks(o);
   return `<li class="row${done ? ' done' : ''}" data-id="${o.id}">
-    <span class="name"><input type="checkbox" class="check" data-act="toggle" ${done ? 'checked' : ''} aria-label="${cfg.doneLabel}"> ${flag}${esc(o.name)}</span>
-    <span class="actions"><button data-act="plan">to itinerary</button><button data-act="edit">edit</button></span>
+    <span class="name"><input type="checkbox" class="check" data-act="toggle" ${done ? 'checked' : ''} aria-label="${cfg.doneLabel}"> ${flag}<span class="text" data-act="edit" title="Edit">${esc(o.name)}</span></span>
+    <span class="actions"><button data-act="plan" title="Put this on a day of the itinerary">Add to a day</button></span>
     ${meta ? `<span class="meta">${meta}</span>` : ''}
     <span class="links">${links}</span>
     ${o.notes ? notesHTML(o.notes) : ''}
@@ -53,12 +53,12 @@ function renderPlaces(root, coll) {
     <div class="section-head"><h2>${cfg.title} <span class="muted small">${all.length ? `${doneCount} of ${all.length} ${cfg.doneLabel}` : ''}</span></h2>
     <div class="toolbar small">
       ${cs.length ? `<select data-act="city" aria-label="city">${cityOptions(cs, city)}</select>` : ''}
-      <button class="btn" data-act="add">Add</button>
-      ${all.length ? `<button class="btn danger" data-act="clear" aria-label="Clear all ${cfg.title.toLowerCase()}">Clear all</button>` : ''}
       ${unlocatedNote(all.filter((o) => !hasCoords(o)).length)}
+      <button class="btn" data-act="add">Add ${coll === 'food' ? 'food' : 'a spot'}</button>
+      ${menu([all.length ? `<button class="danger" data-act="clear">Clear all ${cfg.title.toLowerCase()}</button>` : ''])}
     </div></div>
-    ${list.length ? groups.map(([c, items]) => `${groups.length > 1 || !city ? `<h3>${esc(c)}</h3>` : ''}<ul class="rows">${items.sort(sorter).map((o) => rowHTML(coll, o)).join('')}</ul>`).join('') : empty(`Nothing here yet. Add one, or <a href="#import">import a spreadsheet</a>.`)}
-    ${discoverCities.length ? `<h3 class="muted">Find more</h3><ul class="discover">${discoverCities.map((c) => `<li><span class="ital">${esc(c)}</span> ${cfg.discover(c).map(([l, u]) => `<a href="${u}" target="_blank" rel="noopener">${l}</a>`).join('')}</li>`).join('')}</ul>` : ''}`;
+    ${list.length ? groups.map(([c, items]) => `${groups.length > 1 || !city ? `<h3>${esc(c)}</h3>` : ''}<ul class="rows">${items.sort(sorter).map((o) => rowHTML(coll, o)).join('')}</ul>`).join('') : empty('Nothing here yet.')}
+    ${discoverCities.length ? `<h3 class="city-head">Find more</h3><ul class="discover">${discoverCities.map((c) => `<li><span class="ital">${esc(c)}</span> ${cfg.discover(c).map(([l, u]) => `<a href="${u}" target="_blank" rel="noopener">${l}</a>`).join('')}</li>`).join('')}</ul>` : ''}`;
 
   const sel = root.querySelector('[data-act=city]');
   if (sel) sel.onchange = () => { filter[coll] = sel.value; renderPlaces(root, coll); };
@@ -95,7 +95,7 @@ export function planPlace(coll, o) {
   openEditor({
     title: `Put “${o.name}” on a day`, saveLabel: 'Add',
     fields: [
-      { key: 'day', label: 'Day', type: 'select', options: days.map((d, i) => [d.id, `${roman(i + 1)} · ${d.date ? fmtShort(d.date) : 'undated'}${d.city ? ` · ${d.city}` : ''}`]) },
+      { key: 'day', label: 'Day', type: 'select', options: days.map((d, i) => [d.id, `Day ${i + 1} · ${d.date ? fmtShort(d.date) : 'undated'}${d.city ? ` · ${d.city}` : ''}`]) },
       { key: 'time', label: 'Time', type: 'time', half: true },
     ],
     values: { day: (days.find((d) => (d.city || '').trim() === (o.city || '').trim()) || days[0]).id },

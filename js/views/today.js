@@ -1,4 +1,4 @@
-import { trip, findDay, hotelOn, tripDates, sortedDays } from '../store.js';
+import { trip, findDay, hotelOn, tripDates, sortedDays, isEmpty } from '../store.js';
 import { esc, fmtDate, relDays, todayISO, addDays, daysBetween, hasCoords, mapsLink, linkify, fmtShort } from '../util.js';
 import { dayHTML, bind, nextItemId } from './itinerary.js';
 import { weather } from '../geo.js';
@@ -40,26 +40,31 @@ export function render(root) {
   root.innerHTML = `<div>
     <div class="section-head">
       <h2>${esc(fmtDate(date))} <span class="muted ital small">${esc(relDays(date))}</span></h2>
-      <div class="toolbar small"><button data-act="prev">previous</button><input type="date" value="${date}" data-act="date" aria-label="date"><button data-act="next">next</button></div>
+      <div class="date-nav"><button data-act="prev" aria-label="previous day" title="Previous day">‹</button><input type="date" value="${date}" data-act="date" aria-label="date"><button data-act="next" aria-label="next day" title="Next day">›</button></div>
     </div>
-    ${lede ? `<p class="ital muted">${lede}</p>` : ''}
+    ${lede ? `<p class="muted">${lede}</p>` : ''}
+    ${isEmpty() || (!trip.days.length && !trip.hotels.length && !trip.tickets.length) ? `<div class="start-steps">
+      <a href="#import"><b>Import a spreadsheet</b><span>Bring in a plan you already have as .xlsx or .csv.</span></a>
+      <a href="#itinerary"><b>Plan day by day</b><span>Add days and the stops on each.</span></a>
+      <a href="#tickets"><b>Add bookings</b><span>Stays, flights and trains.</span></a>
+    </div>` : ''}
     <div class="today-grid">
       <div>
         ${todo.length ? `<h3>${before ? 'Before you go' : 'Due now'} <a class="small muted" href="#checklist">checklist</a></h3><ul class="rows compact">${todo.map(checkHTML).join('')}</ul>` : ''}
-        ${day ? dayHTML(day, idx, { nowId: nextItemId(day), clearItems: true }) : empty(`Nothing planned for this day. <a href="#itinerary">Open the itinerary</a> to add it.`)}
+        ${day ? dayHTML(day, idx, { nowId: nextItemId(day) }) : empty(`Nothing planned for this day. <a href="#itinerary">Open the itinerary</a> to add it.`)}
         ${food.length ? `<h3>Still to eat${city ? ` in ${esc(city)}` : ''}</h3><ul class="rows compact">${sorted(food, 'must').slice(0, 8).map((f) => `<li class="row"><span class="name">${f.must ? '<span class="star">★</span> ' : ''}${esc(f.name)}${f.cuisine ? `<span class="muted"> · ${esc(f.cuisine)}</span>` : ''}</span><span class="links">${placeLinks(f)}</span></li>`).join('')}</ul>` : ''}
         ${spots.length ? `<h3>Still to see${city ? ` in ${esc(city)}` : ''}</h3><ul class="rows compact">${spots.slice(0, 8).map((s) => `<li class="row"><span class="name">${esc(s.name)}${s.tags ? `<span class="muted"> · ${esc(s.tags)}</span>` : ''}</span><span class="links">${placeLinks(s, [['Maps', s.maps], ['Instagram', s.insta], ['TikTok', s.tiktok]])}</span></li>`).join('')}</ul>` : ''}
       </div>
       <aside class="today-side">
-        <div class="block"><div class="label">Weather${city ? ` · ${esc(city)}` : ''}</div><div id="wx" class="weather muted ital small">Checking…</div></div>
+        <div class="block"><div class="label">Weather${city ? ` · ${esc(city)}` : ''}</div><div id="wx" class="weather muted small">Checking…</div></div>
         <div class="block"><div class="label">Tonight</div>${hotel ? `
           <div class="name">${esc(hotel.name)}</div>
           ${hotel.address ? `<div class="small">${esc(hotel.address)}</div>` : ''}
           <div class="small muted">${hotel.checkIn === date ? 'Check-in today' : hotel.checkOut === addDays(date, 1) ? 'Check-out tomorrow' : ''}${hotel.confirmation ? ` · <span class="conf">${esc(hotel.confirmation)}</span>` : ''}</div>
-          <div class="links small">${placeLinks(hotel)}</div>` : `<div class="muted ital small">No stay recorded. <a href="#tickets">Add one</a>.</div>`}
+          <div class="links small">${placeLinks(hotel)}</div>` : `<div class="muted small">No stay recorded. <a href="#tickets">Add one</a>.</div>`}
         </div>
         <div class="block"><div class="label">Travel today</div>${tix.length ? tix.map((x) => `
-          <div class="mini-ticket"><span class="label">${esc(x.mode)}</span> ${esc(x.from)} to ${esc(x.to)}<br><span class="small muted">${esc(x.depart || '')}${x.arrive ? ` – ${esc(x.arrive)}` : ''}${x.carrier || x.number ? ` · ${esc([x.carrier, x.number].filter(Boolean).join(' '))}` : ''}${x.seat ? ` · seat ${esc(x.seat)}` : ''}${x.confirmation ? ` · <span class="conf">${esc(x.confirmation)}</span>` : ''}</span></div>`).join('') : '<div class="muted ital small">None.</div>'}
+          <div class="mini-ticket"><span class="label">${esc(x.mode)}</span> ${esc(x.from)} to ${esc(x.to)}<br><span class="small muted">${esc(x.depart || '')}${x.arrive ? ` – ${esc(x.arrive)}` : ''}${x.carrier || x.number ? ` · ${esc([x.carrier, x.number].filter(Boolean).join(' '))}` : ''}${x.seat ? ` · seat ${esc(x.seat)}` : ''}${x.confirmation ? ` · <span class="conf">${esc(x.confirmation)}</span>` : ''}</span></div>`).join('') : '<div class="muted small">None.</div>'}
         </div>
         ${trip.notes ? `<div class="block"><div class="label">Notes</div><div class="notes small">${linkify(trip.notes)}</div></div>` : ''}
       </aside>
@@ -79,7 +84,7 @@ export function render(root) {
 async function loadWeather(root, date, day, hotel, city) {
   const wx = root.querySelector('#wx');
   const coords = (hotel && hasCoords(hotel) && hotel) || (city && trip.cityCoords[city]) || (day && day.items.find(hasCoords)) || null;
-  if (!coords) { wx.innerHTML = 'Needs a located hotel or city. <a href="#trip">Locate places</a>.'; return; }
+  if (!coords) { wx.innerHTML = 'Needs a stay or city on the map. <a href="#map">Locate places</a>.'; return; }
   const ahead = daysBetween(todayISO(), date);
   if (ahead === null || ahead > 15 || ahead < -1) { wx.textContent = 'Only available within 16 days.'; return; }
   try {
