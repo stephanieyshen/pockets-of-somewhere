@@ -91,7 +91,7 @@ export function ensureDay(date, city) {
   return d;
 }
 export function sortedDays() {
-  return [...trip.days].sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.title || '').localeCompare(b.title || ''));
+  return [...trip.days].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.title || '').localeCompare(b.title || ''));   // undated days last
 }
 export function sortedItems(day) {
   return [...day.items].sort((a, b) => ((a.seq ?? 0) - (b.seq ?? 0)) || (a.time || '99').localeCompare(b.time || '99'));

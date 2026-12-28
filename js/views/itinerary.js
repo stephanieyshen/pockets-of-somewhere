@@ -1,9 +1,9 @@
 import { trip, save, sortedDays, sortedItems, hotelOn, dayById, remove, ensureDay, nextSeq } from '../store.js';
-import { esc, roman, fmtDate, fmtShort, hasCoords, haversine, fmtDist, fmtDur, dirLink, mapsLink, uid, addDays, daysBetween, timeToMin, nowMin, todayISO } from '../util.js';
+import { esc, fmtDate, fmtShort, hasCoords, haversine, fmtDist, fmtDur, dirLink, mapsLink, uid, addDays, daysBetween, timeToMin, nowMin, todayISO } from '../util.js';
 import { openEditor } from '../editor.js';
 import { FIELDS } from '../schema.js';
-import { placeLinks, notesHTML, empty } from '../ui.js';
-import { routeDay, dayColor, transitLink, pruneRoutes } from '../routes.js';
+import { placeLinks, notesHTML, empty, menu } from '../ui.js';
+import { dayColor, transitLink, pruneRoutes } from '../routes.js';
 
 export function fmtHours(h) {
   if (!h) return '';
@@ -19,18 +19,20 @@ export function itemHTML(day, it, j, items, nowId) {
     const cached = it.walk && it.walk.from === prev.id ? it.walk : null;
     const m = cached ? cached.m : haversine(prev, it) * 1.3;
     const s = cached ? cached.s : m / 1.3;
-    walk = `<li class="walk">${fmtDur(s)} on foot, ${fmtDist(m)}${cached ? '' : ' (straight-line estimate)'}${s > 40 * 60 ? ` · <a href="${transitLink(prev, it)}" target="_blank" rel="noopener">long walk, transit?</a>` : ''}</li>`;
+    walk = `<li class="walk">${cached ? '' : 'about '}${fmtDur(s)} walk · ${fmtDist(m)}${s > 40 * 60 ? ` · <a href="${transitLink(prev, it)}" target="_blank" rel="noopener">transit directions</a>` : ''}</li>`;
   }
   const tag = it.kind && it.kind !== 'sight' && it.kind !== 'other' ? `<span class="tag">${esc(it.kind)}</span>` : '';
   const hours = it.hours ? `<span class="muted small hours">${fmtHours(it.hours)}</span>` : '';
   const sub = [it.address ? esc(it.address) : '', it.kind === 'transit' ? '' : placeLinks(it)].filter(Boolean).join(' · ');
   return `${walk}<li class="item${it.done ? ' done' : ''}${nowId === it.id ? ' now' : ''}" data-day="${day.id}" data-item="${it.id}">
     <span class="time">${esc(it.time || '')}</span>
-    <span class="title"><input type="checkbox" class="check" data-act="toggle" ${it.done ? 'checked' : ''} aria-label="done"> <span>${esc(it.title)}${tag}${hours}</span></span>
-    <span class="actions"><button data-act="up" aria-label="move up" ${j === 0 ? 'disabled' : ''}>↑</button><button data-act="down" aria-label="move down" ${j === items.length - 1 ? 'disabled' : ''}>↓</button><button data-act="edit-item">edit</button></span>
+    <span class="title"><input type="checkbox" class="check" data-act="toggle" ${it.done ? 'checked' : ''} aria-label="done"> <span><span class="text" data-act="edit-item" title="Edit">${esc(it.title)}</span>${tag}${hours}</span></span>
+    <span class="actions"><button data-act="up" aria-label="move up" title="Move up" ${j === 0 ? 'disabled' : ''}>↑</button><button data-act="down" aria-label="move down" title="Move down" ${j === items.length - 1 ? 'disabled' : ''}>↓</button></span>
     ${sub ? `<span class="sub">${sub}</span>` : ''}${it.notes ? `<span class="sub">${notesHTML(it.notes)}</span>` : ''}
   </li>`;
 }
+
+export function dayLabel(d, i) { return `Day ${i + 1}${d.date ? ` · ${fmtShort(d.date)}` : ''}${d.city ? ` · ${d.city}` : ''}`; }
 
 export function dayHTML(d, i, opts = {}) {
   const items = sortedItems(d);
@@ -44,39 +46,46 @@ export function dayHTML(d, i, opts = {}) {
     const cached = items[k].walk && items[k].walk.from === items[k - 1].id ? items[k].walk : null;
     walkTotal += cached ? cached.s : (haversine(items[k - 1], items[k]) * 1.3) / 1.3;
   }
-  if (walkTotal) meta.push(`<span>About ${fmtDur(walkTotal)} on foot in total</span>`);
-  if (hotel) meta.push(`<span>Night at <a href="${mapsLink(hotel)}" target="_blank" rel="noopener">${esc(hotel.name)}</a></span>`);
   for (const t of tix) meta.push(`<span><a href="#tickets">${esc(t.mode)}</a> ${esc(t.from)} to ${esc(t.to)}${t.depart ? `, ${esc(t.depart)}` : ''}</span>`);
+  if (hotel) meta.push(`<span>Night at <a href="${mapsLink(hotel)}" target="_blank" rel="noopener">${esc(hotel.name)}</a></span>`);
+  if (walkTotal) meta.push(`<span>About ${fmtDur(walkTotal)} of walking</span>`);
   const dateLabel = d.date ? fmtDate(d.date) : 'Undated';
-  return `<section class="day" data-day="${d.id}">
+  const more = menu([
+    '<button data-act="edit-day">Edit day</button>',
+    items.filter((it) => it.time).length >= 2 ? '<button data-act="sort-time">Sort stops by time</button>' : '',
+    located.length ? `<a href="#map/${d.id}">Show on the map</a>` : '',
+    located.length >= 2 ? `<a href="${dirLink(located)}" target="_blank" rel="noopener">Directions in Google Maps</a>` : '',
+    items.length ? '<button class="danger" data-act="clear-items">Remove all stops</button>' : '',
+  ], 'More for this day');
+  return `<section class="day" data-day="${d.id}" id="day-${d.id}">
     <div class="day-head">
-      <div class="day-num">${opts.numeral === false ? '' : roman(i + 1)}<span class="swatch" style="background:${dayColor(i)}"></span></div>
-      <div><span class="day-date">${dateLabel}</span>${d.city ? ` <span class="day-city">${esc(d.city)}</span>` : ''}${d.title ? `<div class="ital">${esc(d.title)}</div>` : ''}</div>
-      <div class="right toolbar small">
-        <button data-act="add-item">Add</button>
-        <button data-act="edit-day">Edit</button>
-        ${opts.clearItems && items.length ? '<button class="danger" data-act="clear-items" aria-label="Clear the stops of this day">Clear all</button>' : ''}
-        ${items.filter((it) => it.time).length >= 2 ? '<button data-act="sort-time">Sort by time</button>' : ''}
-        ${located.length >= 2 ? `<a href="${dirLink(located)}" target="_blank" rel="noopener">Route</a><button data-act="walk">Walking times</button>` : ''}
-        ${located.length >= 3 ? `<a href="#map/${d.id}">Map, optimise</a>` : located.length ? `<a href="#map/${d.id}">Map</a>` : ''}
-      </div>
+      <div class="day-num" style="background:${dayColor(i)}">${i + 1}</div>
+      <div><span class="day-date">${dateLabel}</span>${d.city ? `<span class="day-city">${esc(d.city)}</span>` : ''}${d.title ? `<div class="day-title">${esc(d.title)}</div>` : ''}</div>
+      <div class="toolbar"><button class="btn quiet" data-act="add-item">Add stop</button>${more}</div>
     </div>
     ${meta.length ? `<div class="day-meta">${meta.join('')}</div>` : ''}
     ${d.notes ? `<div class="day-notes">${notesHTML(d.notes)}</div>` : ''}
-    ${items.length ? `<ol class="items">${items.map((it, j) => itemHTML(d, it, j, items, opts.nowId)).join('')}</ol>` : '<p class="empty small">Nothing planned yet.</p>'}
+    ${items.length ? `<ol class="items">${items.map((it, j) => itemHTML(d, it, j, items, opts.nowId)).join('')}</ol>` : '<p class="muted small">Nothing planned yet.</p>'}
   </section>`;
 }
 
 export function render(root) {
   const days = sortedDays();
   const start = trip.start, end = trip.end;
-  const canFill = start && end && daysBetween(start, end) >= 0 && daysBetween(start, end) < 90;
+  const span = start && end ? daysBetween(start, end) : null;
+  const missing = span !== null && span >= 0 && span < 90 ? Array.from({ length: span + 1 }, (_, i) => addDays(start, i)).filter((x) => !days.some((d) => d.date === x)).length : 0;
+  const t = todayISO();
   root.innerHTML = `<div class="section-head"><h2>Itinerary</h2><div class="toolbar">
       <button class="btn" data-act="add-day">Add a day</button>
-      ${canFill ? `<button class="btn quiet" data-act="fill-days">Create every day, ${fmtShort(start)} to ${fmtShort(end)}</button>` : ''}
-      ${days.length ? '<button class="btn danger" data-act="clear-days" aria-label="Clear the whole itinerary">Clear all</button>' : ''}
+      ${menu([
+        missing ? `<button data-act="fill-days">Add the ${missing} missing day${missing === 1 ? '' : 's'} of the trip</button>` : '',
+        '<a href="#import">Import a spreadsheet</a>',
+        days.length ? '<button class="danger" data-act="clear-days">Clear the itinerary</button>' : '',
+      ], 'More for the itinerary')}
     </div></div>
-    ${days.length ? days.map((d, i) => dayHTML(d, i)).join('') : empty('No days yet. Add one, set the trip dates under <a href="#trip">Settings</a>, or <a href="#import">import a spreadsheet</a>.')}`;
+    ${days.length > 1 ? `<div class="day-strip">${days.map((d, i) => `<button class="day-chip${d.date === t ? ' today' : ''}" data-jump="${d.id}"><b><span class="swatch" style="background:${dayColor(i)}"></span>Day ${i + 1}</b>${d.date ? esc(fmtDate(d.date, { weekday: 'short', day: 'numeric', month: 'short' })) : 'undated'}${d.city ? ` · ${esc(d.city)}` : ''}</button>`).join('')}</div>` : ''}
+    ${days.length ? days.map((d, i) => dayHTML(d, i)).join('') : empty('No days yet. Add a day, or <a href="#import">import a spreadsheet</a>.')}`;
+  root.querySelectorAll('[data-jump]').forEach((b) => { b.onclick = () => { const el = root.querySelector(`#day-${CSS.escape(b.dataset.jump)}`); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
   bind(root);
 }
 
@@ -85,7 +94,7 @@ export function bind(root) {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
     const act = btn.dataset.act;
-    if (!['toggle', 'add-day', 'fill-days', 'clear-days', 'clear-items', 'edit-day', 'add-item', 'edit-item', 'walk', 'up', 'down', 'sort-time'].includes(act)) return;
+    if (!['toggle', 'add-day', 'fill-days', 'clear-days', 'clear-items', 'edit-day', 'add-item', 'edit-item', 'up', 'down', 'sort-time'].includes(act)) return;
     const dayEl = btn.closest('[data-day]');
     if (act === 'toggle' && !dayEl) return;
     const day = dayEl ? dayById(dayEl.dataset.day) : null;
@@ -115,7 +124,6 @@ export function bind(root) {
     if (act === 'edit-day') return editDay(day);
     if (act === 'add-item') return editItem(day, null);
     if (act === 'edit-item') return editItem(day, item);
-    if (act === 'walk') return refineWalk(day, btn);
     if (act === 'up' || act === 'down') {
       const items = sortedItems(day);
       const k = items.findIndex((x) => x.id === item.id);
@@ -143,29 +151,24 @@ export function editDay(day) {
   });
 }
 
+// Editing an existing stop also offers the day it sits on, so a stop can be moved to another day.
 export function editItem(day, item) {
+  const days = sortedDays();
+  const fields = item && days.length > 1 ? [...FIELDS.item.slice(0, 3), { key: 'onDay', label: 'Day', type: 'select', options: days.map((d, i) => [d.id, dayLabel(d, i)]) }, ...FIELDS.item.slice(3)] : FIELDS.item;
   openEditor({
-    title: item ? 'Edit' : `Add to ${day.date ? fmtShort(day.date) : 'this day'}`, fields: FIELDS.item, values: item || { kind: 'sight' }, locate: true,
-    onSave: (v) => {
-      if (item) Object.assign(item, v, { walk: null });
+    title: item ? 'Edit stop' : `Add to ${day.date ? fmtShort(day.date) : 'this day'}`, fields, values: item ? { ...item, onDay: day.id } : { kind: 'sight' }, locate: true,
+    onSave: ({ onDay, ...v }) => {
+      const target = onDay && onDay !== day.id ? dayById(onDay) : null;
+      if (item && target) {
+        day.items = day.items.filter((x) => x.id !== item.id);
+        for (const x of day.items) if (x.walk && x.walk.from === item.id) x.walk = null;
+        target.items.push(Object.assign(item, v, { walk: null, seq: nextSeq(target) }));
+      } else if (item) Object.assign(item, v, { walk: null });
       else day.items.push({ id: uid(), done: false, seq: nextSeq(day), ...v });
       save();
     },
     onDelete: item ? () => { day.items = day.items.filter((x) => x.id !== item.id); save(); } : null,
   });
-}
-
-async function refineWalk(day, btn) {
-  const items = sortedItems(day).filter(hasCoords);
-  if (items.length < 2) return;
-  btn.textContent = 'Asking the router…';
-  try {
-    await routeDay(day);
-    save();
-  } catch (err) {
-    btn.textContent = 'Router unavailable';
-    setTimeout(() => { btn.textContent = 'Walking times'; }, 2500);
-  }
 }
 
 export function nextItemId(day) {
