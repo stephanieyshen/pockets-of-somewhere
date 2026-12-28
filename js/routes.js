@@ -1,6 +1,6 @@
 // Day colours and walking routes. Leg times live on the items (they travel with the trip);
 // route geometry is cached on this device only, keyed by the day's stops and their coordinates.
-import { trip, save, sortedDays, sortedItems } from './store.js';
+import { trip, save, sortedDays, sortedItems, currentId } from './store.js';
 import { hasCoords, haversine, fmtDur } from './util.js';
 import { walkRoute } from './geo.js';
 
@@ -8,7 +8,7 @@ export const DAY_COLORS = ['#8b2e2e', '#2f4a6b', '#5d6b3a', '#a2742a', '#6b3a5e'
 export function dayColor(i) { return DAY_COLORS[((i % DAY_COLORS.length) + DAY_COLORS.length) % DAY_COLORS.length]; }
 export function dayIndex(day) { return sortedDays().findIndex((d) => d.id === day.id); }
 
-const KEY = 'pos.routes.v1';
+const KEY = `pos.routes.${currentId || 'none'}`;   // one cache per trip
 let cache = {};
 try { cache = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { cache = {}; }
 function persist() { try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch {} }

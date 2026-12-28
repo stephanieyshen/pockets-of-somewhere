@@ -248,6 +248,20 @@ dialog::backdrop { background: rgba(40, 36, 30, .3); }
 .editor-actions { display: flex; gap: .6rem; align-items: center; margin-top: 1.2rem; }
 .trip-form { margin-bottom: 1rem; }
 
+/* home: trip cards */
+body.at-home .navbar, body.at-home .trip-title, body.at-home .trip-dates { display: none; }
+.home-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin: 1.6rem 0 1.4rem; }
+.home-head h1 { font-size: 2.2rem; margin: 0; letter-spacing: -.01em; }
+.trip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1.4rem; }
+.trip-card { display: block; border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; background: #fff; transition: transform .15s, box-shadow .15s; }
+.trip-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(40, 36, 30, .1); border-color: var(--rule); }
+.trip-card .cover { aspect-ratio: 16 / 10; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.trip-card .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.trip-card .initial { font-size: 4rem; font-style: italic; color: rgba(22, 22, 22, .22); }
+.trip-card .card-body { padding: .9rem 1.1rem 1.1rem; }
+.trip-card h3 { margin: 0 0 .2rem; font-size: 1.3rem; }
+.trip-card .when { margin-top: .5rem; color: var(--accent); }
+
 footer { max-width: var(--max); margin: 0 auto; padding: 1rem 1.25rem 2.5rem; border-top: 1px solid var(--rule); font-size: .85rem; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem; font-style: italic; }
 
 @media (max-width: 680px) {

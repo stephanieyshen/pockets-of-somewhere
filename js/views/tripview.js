@@ -1,4 +1,4 @@
-import { trip, save, add, update, remove, cities, exportJSON, replace, shareURL, blankTrip, tripDates } from '../store.js';
+import { trip, save, add, update, remove, cities, exportJSON, replace, shareURL, currentId, deleteTrip } from '../store.js';
 import { esc, fmtShort, hasCoords, download, todayISO } from '../util.js';
 import { openEditor } from '../editor.js';
 import { FIELDS } from '../schema.js';
@@ -58,7 +58,7 @@ export function render(root) {
       <button class="btn" data-act="share">Copy link for another device</button>
       <button class="btn quiet" data-act="export">Download backup</button>
       <label class="btn quiet">Restore backup<input type="file" hidden accept=".json" data-act="restore"></label>
-      <button class="btn danger" data-act="clear">Start over</button>
+      <button class="btn danger" data-act="clear">Delete this trip</button>
     </div>
     <p class="small muted" data-share></p>`;
 
@@ -94,7 +94,11 @@ export function render(root) {
       catch { out.innerHTML = `Copy this: <input value="${esc(url)}" readonly style="width:100%">`; }
     }
     if (act === 'export') download(`${(trip.name || 'trip').replace(/[^\w-]+/g, '-')}-${todayISO()}.json`, exportJSON());
-    if (act === 'clear') { if (confirm('Erase this trip from this device, including uploaded photos? Download a backup first if you want to keep it.')) { dropPhotos({}); replace(blankTrip()); } }
+    if (act === 'clear') {
+      if (!confirm(`Delete ${trip.name ? `“${trip.name}”` : 'this trip'} from this device, including its uploaded photos? Other trips stay. Download a backup first if you want to keep it.`)) return;
+      dropPhotos({}); deleteTrip(currentId);
+      location.hash = '#home'; location.reload();
+    }
     if (act === 'locate-all') locateAll(root.querySelector('[data-progress]'), btn);
   });
   root.querySelector('[data-act=restore]').onchange = async (e) => {

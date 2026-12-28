@@ -1,5 +1,6 @@
-import { trip, onChange, readShareHash, replace, tripDates, isEmpty } from './store.js';
+import { trip, onChange, readShareHash, tripDates, isEmpty, currentId, allTrips, createTrip, setCurrent } from './store.js';
 import { esc, fmtRange, todayISO, daysBetween } from './util.js';
+import * as home from './views/home.js';
 import * as today from './views/today.js';
 import * as itinerary from './views/itinerary.js';
 import * as mapview from './views/mapview.js';
@@ -11,7 +12,7 @@ import * as tripview from './views/tripview.js';
 import * as checklist from './views/checklist.js';
 import * as suggest from './views/suggest.js';
 
-const routes = { today, itinerary, map: mapview, food, spots, tickets, mood, checklist, suggest, import: importview, trip: tripview };
+const routes = { home, today, itinerary, map: mapview, food, spots, tickets, mood, checklist, suggest, import: importview, trip: tripview };
 const NAV = [['today', 'Today'], ['itinerary', 'Itinerary'], ['map', 'Map'], ['food', 'Food'], ['spots', 'Spots'], ['tickets', 'Tickets'], ['mood', 'Moodboard'], ['checklist', 'Checklist'], ['suggest', 'Suggestions'], ['import', 'Import'], ['trip', 'Trip']];
 
 const nav = document.getElementById('nav');
@@ -22,6 +23,7 @@ const dates = document.getElementById('trip-dates');
 
 function current() {
   const name = location.hash.replace(/^#/, '').split(/[?/]/)[0];
+  if (!currentId || !name || name === 'home') return 'home';
   return routes[name] ? name : 'today';
 }
 function renderNav() {
@@ -31,12 +33,14 @@ function renderNav() {
   if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 function renderHead() {
-  title.textContent = trip.name || (isEmpty() ? 'A new trip' : 'Untitled trip');
-  const r = tripDates();
+  const atHome = current() === 'home';
+  document.body.classList.toggle('at-home', atHome);
+  title.textContent = atHome ? '' : trip.name || (isEmpty() ? 'A new trip' : 'Untitled trip');
+  const r = atHome ? null : tripDates();
   dates.textContent = r ? fmtRange(r.start, r.end) : '';
 }
 function renderFoot() {
-  const r = tripDates();
+  const r = current() === 'home' ? null : tripDates();
   let s = '';
   if (r) {
     const t = todayISO();
@@ -75,13 +79,20 @@ onChange(() => {
 window.addEventListener('online', renderFoot);
 window.addEventListener('offline', renderFoot);
 
+// A share link adds the trip to this device, or replaces the trip of the same name after asking.
 function handleShare() {
   const shared = readShareHash();
-  if (shared) {
-    if (isEmpty() || confirm(`Replace the trip on this device with “${shared.name || 'the shared trip'}”?`)) replace(shared);
-  } else alert('That share link could not be read.');
+  if (!shared) { alert('That share link could not be read.'); history.replaceState(null, '', location.pathname + '#home'); render(); return; }
+  const twin = shared.name ? allTrips().find((x) => x.trip.name === shared.name) : null;
+  let id;
+  if (twin) {
+    if (!confirm(`Replace “${shared.name}” on this device with the shared copy?`)) { history.replaceState(null, '', location.pathname + '#home'); render(); return; }
+    localStorage.setItem(`pos.trip.${twin.id}`, JSON.stringify(shared));
+    id = twin.id;
+  } else id = createTrip(shared);
+  setCurrent(id);
   history.replaceState(null, '', location.pathname + '#today');
-  render();
+  location.reload();
 }
 
 if (/^#share=/.test(location.hash)) handleShare(); else render();
