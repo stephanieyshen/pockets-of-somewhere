@@ -11,6 +11,7 @@ import { readWithClaude, summarize, apply as applyAI } from '../aiimport.js';
 let sheets = [];
 let images = [];
 let imagesDone = false;
+let imported = false;   // something from this page went into the trip; shows the links onward
 let status = '';
 let fileName = '';
 let lastRead = null;      // { rawGrids, rawLinks }
@@ -67,13 +68,16 @@ export function render(root) {
   const canAI = ai.enabled();
   const loaded = sheets.length || images.length || aiResult || lastRead || status;
   root.innerHTML = `<div class="section-head"><h2>Import</h2></div>
-    <p>Drop in the spreadsheet you have been planning in. ${canAI ? 'Claude reads the whole workbook, tidies names and notes, and sorts everything into days, stays, tickets, food, spots and a checklist for you to check before it goes in.' : 'Each sheet is read separately: what it holds and which column is which are guessed, and you can correct both before importing.'} Excel, Numbers exported to Excel, Google Sheets downloaded as .xlsx, and CSV all work.</p>
+    <p class="muted">${canAI ? 'Choose the spreadsheet you planned in. Claude reads the whole workbook and shows what it found before anything goes into the trip.' : 'Choose the spreadsheet you planned in. Each sheet is read separately; check the guessed column roles, then import it.'}</p>
     <div class="import-controls">
       <label class="btn">Choose a file<input type="file" hidden data-act="file" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.ods,.json"></label>
-      <span class="muted small">or paste rows below (copied straight from a sheet)</span>
+      ${loaded ? '<button class="btn quiet" data-act="clear">Start again</button>' : ''}
     </div>
-    <textarea data-act="paste" class="paste" placeholder="Paste cells here, then press Read"></textarea>
-    <div class="toolbar"><button class="btn quiet" data-act="read-paste">Read pasted rows</button>${loaded ? '<button class="btn danger" data-act="clear" aria-label="Clear the loaded workbook">Clear all</button>' : ''}</div>
+    <details class="small"><summary class="muted">Or paste rows copied from a sheet</summary>
+      <textarea data-act="paste" class="paste" placeholder="Paste cells here, then press Read"></textarea>
+      <div class="toolbar"><button class="btn quiet" data-act="read-paste">Read pasted rows</button></div>
+    </details>
+    ${imported ? '<div class="map-banner"><span>The import is in the trip.</span><a class="btn" href="#itinerary">Open the itinerary</a><a class="btn quiet" href="#map">Open the map</a></div>' : ''}
     <p class="small" data-status>${status}</p>
     ${lastRead && !aiResult ? (canAI
       ? `<div class="toolbar"><button class="btn" data-act="ai-read" ${aiBusy ? 'disabled' : ''}>${aiBusy ? 'Reading…' : 'Read everything with Claude'}</button><span class="muted small" data-ai-note>${esc(aiNote)}</span></div>`
@@ -117,7 +121,7 @@ export function render(root) {
     try {
       if (/\.json$/i.test(f.name)) {
         const sheet = readTakeoutJSON(await f.text());
-        if (!sheet) { setStatus('That JSON is not a Google Maps export. A trip backup is restored under Trip.'); return; }
+        if (!sheet) { setStatus('That JSON is not a Google Maps export. A trip backup is restored under Settings.'); return; }
         await afterRead({ sheets: [sheet], rawGrids: {}, buf: null }, f.name);
       } else await afterRead(await readWorkbook(f), f.name);
     }
@@ -134,7 +138,7 @@ export function render(root) {
   const clearBtn = root.querySelector('[data-act=clear]');
   if (clearBtn) clearBtn.onclick = () => {
     if (aiBusy || !confirm('Clear the loaded workbook, its pictures and what Claude read from this page? Nothing already imported into the trip is affected.')) return;
-    sheets = []; images = []; imagesDone = false; status = ''; fileName = ''; lastRead = null; aiResult = null; aiNote = '';
+    sheets = []; images = []; imagesDone = false; status = ''; fileName = ''; lastRead = null; aiResult = null; aiNote = ''; imported = false;
     render(root);
   };
   const aiBtn = root.querySelector('[data-act=ai-read]');
@@ -159,7 +163,7 @@ export function render(root) {
     const replace = b.dataset.act === 'ai-replace';
     if (replace && !confirm('Replace the itinerary, stays, tickets, food, spots and checklist on this device with what Claude read? Moodboard and keys stay.')) return;
     const counts = applyAI(aiResult, replace);
-    aiResult = null;
+    aiResult = null; imported = true;
     if (!trip.name && fileName) trip.name = fileName.replace(/\.[^.]+$/, '').replace(/[_-]?\s*\d{1,2}[._-]\d{1,2}[._-]\d{2,4}\s*$/, '').replace(/[_-]+/g, ' ').trim();
     save(true);
     setStatus(`${replace ? 'Replaced' : 'Added'}: ${describe(counts)}. Locating the places…`);
@@ -191,12 +195,14 @@ export function render(root) {
     if (!btn) return;
     const s = sheets[+btn.closest('[data-sheet]').dataset.sheet];
     const counts = mergeInto(convert(s));
-    s.done = true;
+    s.done = true; imported = imported || !!describe(counts);
     if (!trip.name && fileName) trip.name = fileName.replace(/\.[^.]+$/, '').replace(/[_-]?\s*\d{1,2}[._-]\d{1,2}[._-]\d{2,4}\s*$/, '').replace(/[_-]+/g, ' ').trim();
     save(true);
     const d = describe(counts);
-    setStatus(d ? `Imported ${d}. Next: locate the places so they show on the map, then check the itinerary and tickets.` : 'Nothing was imported. Check the column roles, especially the name or activity column.');
+    setStatus(d ? `Imported ${d}. Locating the places so they show on the map…` : 'Nothing was imported. Check the column roles, especially the name or activity column.');
     render(root);
+    const next = root.querySelector('[data-act=locate]');
+    if (d && next && navigator.onLine) next.click();   // same as after a Claude import: places go on the map without a second button
   });
   const lb = root.querySelector('[data-act=locate]');
   if (lb) lb.onclick = async () => { await locateAll(root.querySelector('[data-progress]'), lb); };
