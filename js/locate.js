@@ -1,6 +1,28 @@
 import { trip, save, cities } from './store.js';
-import { hasCoords } from './util.js';
+import { hasCoords, haversine } from './util.js';
 import { locate, queryFor, regionFor, inRegion } from './geo.js';
+
+// Stops that sit away from the rest of their day: more than 25 km from the middle of the day's stops, when most
+// of the day's stops are within 25 km of it. A stop within 25 km of the day's own city is where the day says it
+// is and is left alone. Each stray comes with a box around that middle to search again in.
+// Pins dragged by hand and stops already checked once (kept) are not questioned.
+const FAR = 25e3;
+export function strays() {
+  const out = [];
+  for (const d of trip.days) {
+    const stops = d.items.filter((it) => hasCoords(it) && it.kind !== 'transit');
+    if (stops.length < 3) continue;
+    const mid = (k) => { const v = stops.map((x) => x[k]).sort((a, b) => a - b), n = v.length; return n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2; };
+    const c = { lat: mid('lat'), lng: mid('lng') };
+    const home = trip.cityCoords[(d.city || '').trim()];
+    const far = stops.filter((x) => haversine(x, c) > FAR && !(home && haversine(x, home) <= FAR));
+    if (!far.length || far.length * 2 >= stops.length) continue;
+    const dLat = 0.25, dLng = 0.25 / Math.cos((c.lat * Math.PI) / 180);
+    for (const it of far) if (!it.pinned && !it.kept) out.push({ o: it, day: d, box: { w: c.lng - dLng, s: c.lat - dLat, e: c.lng + dLng, n: c.lat + dLat } });
+  }
+  return out;
+}
+const infoOf = (it, d) => (it.place ? { name: it.place, address: it.address, city: '' } : { name: cleanTitle(it.title), address: it.address, city: it.near || d.city });
 
 // Places still to locate: those without coordinates, and those whose pin sits outside the part of the world
 // the trip happens in (a wrong geocoder hit), unless the pin was dragged there by hand. Cities come first,
@@ -13,7 +35,8 @@ export function targets() {
   for (const h of trip.hotels) if (!hasCoords(h)) out.push({ o: h, info: h, q: queryFor(h) });
   for (const f of trip.food) if (off(f, f.city)) out.push({ o: f, info: f, q: queryFor(f), near: f.city });
   for (const s of trip.spots) if (off(s, s.city)) out.push({ o: s, info: s, q: queryFor(s), near: s.city });
-  for (const d of trip.days) for (const it of d.items) if (off(it, d.city) && it.kind !== 'transit' && !('place' in it && !it.place) && !/^(drop off|check.?in|check.?out|buy ticket|may need|free time|rest)/i.test(it.title)) { const info = it.place ? { name: it.place, address: it.address, city: '' } : { name: cleanTitle(it.title), address: it.address, city: it.near || d.city }; const alts = it.near && !it.place ? [{ ...info, city: d.city }] : []; const hint = it.place ? '' : placeHint(it.notes); if (hint) alts.push({ name: hint, address: '', city: it.near || d.city }); out.push({ o: it, info, q: queryFor(info), near: d.city, day: d, alts }); }
+  for (const d of trip.days) for (const it of d.items) if (off(it, d.city) && it.kind !== 'transit' && !('place' in it && !it.place) && !/^(drop off|check.?in|check.?out|buy ticket|may need|free time|rest)/i.test(it.title)) { const info = infoOf(it, d); const alts = it.near && !it.place ? [{ ...info, city: d.city }] : []; const hint = it.place ? '' : placeHint(it.notes); if (hint) alts.push({ name: hint, address: '', city: it.near || d.city }); out.push({ o: it, info, q: queryFor(info), near: d.city, day: d, alts }); }
+  for (const st of strays()) if (!out.some((t) => t.o === st.o)) { const info = infoOf(st.o, st.day); out.push({ ...st, info, q: queryFor(info), stray: true }); }
   return out.filter((t) => t.q);
 }
 
@@ -30,10 +53,25 @@ export function cleanTitle(t) {
   return String(t || '').split(/[;:(\n]|\s[-–]\s|\s\d{1,2}[:.]\d{2}/)[0].replace(/\b(ticket|tickets|entry|enter|guided tour|tour|reserved|booked|exterior only|outdoor|indoor)\b.*$/i, '').trim();
 }
 
+// Searches a stray stop again inside the box around its day. Found there, it moves; otherwise it stays where it
+// is and is marked as checked, since a stop can really be elsewhere (dinner back in the city after a day trip).
+async function recheck(st) {
+  const it = st.o;
+  const info = infoOf(it, st.day);
+  let r = await locate(info, st.box);
+  if (!r && !it.place) { const hint = placeHint(it.notes); if (hint) r = await locate({ name: hint, address: '', city: info.city }, st.box); }
+  if (!r) { it.kept = true; return false; }
+  it.lat = r.lat; it.lng = r.lng;
+  if (r.mapsUrl) it.link = r.mapsUrl;
+  for (const x of st.day.items) x.walk = null;
+  return true;
+}
+
 export async function locateAll(progressEl, btn) {
-  const list = targets();
+  const all = targets();
+  const list = all.filter((t) => !t.stray);
   if (btn) btn.disabled = true;
-  let found = 0; const missed = [];
+  let found = 0, moved = 0; const missed = [];
   for (let i = 0; i < list.length; i++) {
     const t = list[i];
     if (progressEl) progressEl.textContent = `${i + 1} of ${list.length}: ${t.q}`;
@@ -56,7 +94,15 @@ export async function locateAll(progressEl, btn) {
     if (i % 5 === 4) save(true);
   }
   save(true);
-  if (progressEl) progressEl.textContent = list.length ? `Located ${found} of ${list.length}.${missed.length ? ` Not found: ${missed.slice(0, 6).join('; ')}${missed.length > 6 ? '…' : ''}` : ''}` : 'Nothing to locate.';
+  // second look: stops now on the map but away from the rest of their day
+  try {
+    for (const st of strays()) {
+      if (progressEl) progressEl.textContent = `Checking ${cleanTitle(st.o.title)} against the rest of its day`;
+      if (await recheck(st)) moved++;
+    }
+  } catch (err) { if (progressEl) progressEl.textContent = `Stopped: ${err.message}`; save(true); return { found, missed, moved, stopped: true }; }
+  save(true);
+  if (progressEl) progressEl.textContent = list.length || moved ? `Located ${found} of ${list.length}.${moved ? ` Moved ${moved} to where the rest of the day is.` : ''}${missed.length ? ` Not found: ${missed.slice(0, 6).join('; ')}${missed.length > 6 ? '…' : ''}` : ''}` : 'Nothing to locate.';
   if (btn) btn.textContent = 'Done';
-  return { found, missed };
+  return { found, missed, moved };
 }

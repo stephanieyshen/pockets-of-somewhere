@@ -69,6 +69,8 @@ Travel planner for several trips. Static site, no build step, no backend. Data s
 - The trip's region for a city is a box over every located city and stay within 1500 km of it, padded by 1.5 degrees. Cities are located first. A result outside the region is passed over.
 - Photon returns its nearest guess however loose, so a Photon result is kept only when every word of the name (three letters or more) appears in the result, allowing one wrong letter in five-letter words and two in longer ones ("Casa Batlo" matches "Casa Batlló").
 - A food place, spot or stop whose pin is outside its region counts as not located: the map banner and "Locate" pick it up again, and its pin is removed when nothing is found inside the region. Pins dragged by hand are left alone.
+- Check against the rest of the day: after locating, a stop more than 25 km from the middle (median) of its day's stops is searched again inside a box of about 28 km around that middle, and moves there when found ("Mirador del Valle" on a Toledo day filed under Madrid). Needs three located stops on the day with most of them within 25 km of the middle. Stops within 25 km of the day's own city, pins dragged by hand, and stops already checked once without a match (`kept` on the stop) are left alone. Stops waiting for this check count in the map banner.
+- The check does not catch a wrong pin that is still close to the day's other stops or inside the day's city.
 - Limit: Nominatim and Photon do not know every English name ("Royal Alcazar" for the Real Alcázar de Sevilla is not found). Such places stay off the map until renamed, dragged from a tap on the map, or located with a Google key.
 
 ## External services (all keyless)
